@@ -59,7 +59,7 @@ export function PostCard({ post, priority = false }: { post: FeedPost; priority?
   async function share() {
     const url = `${location.origin}${asset(routes.post(post.id))}`;
     if (navigator.share) {
-      navigator.share({ title: `${post.username} · Zurna`, url }).catch(() => {});
+      navigator.share({ title: `${post.username} · Looply`, url }).catch(() => {});
     } else {
       await navigator.clipboard.writeText(url);
       setCopied(true);

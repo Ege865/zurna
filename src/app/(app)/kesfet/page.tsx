@@ -64,7 +64,7 @@ export default function ExplorePage() {
                     <span className="block truncate text-muted">{u.name}</span>
                   </span>
                 </Link>
-                <FollowButton userId={u.id} username={u.username} initial={u.isFollowing} />
+                <FollowButton userId={u.id} username={u.username} initial={u.isFollowing} isPrivate={u.isPrivate} requested={u.requested} />
               </li>
             ))}
           </ul>

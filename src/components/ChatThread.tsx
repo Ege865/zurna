@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronLeft, SendHorizontal } from "lucide-react";
-import type { MessageRow, Peer } from "@/lib/types";
+import { ChevronLeft, Info, SendHorizontal } from "lucide-react";
+import type { ConversationInfo, MessageRow, Peer } from "@/lib/types";
 import { getMessages, markRead, sendMessage, subscribeMessages } from "@/lib/api";
 import { Avatar } from "./Avatar";
+import { GroupAvatar } from "./GroupAvatar";
 import { routes } from "@/lib/routes";
 
 type Msg = MessageRow & { pending?: boolean; failed?: boolean };
@@ -18,17 +19,15 @@ function merge(cur: Msg[], incoming: MessageRow[]) {
   return [...cur, ...add].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
-export function ChatThread({
-  conversationId,
-  viewerId,
-  peer,
-  initial,
-}: {
-  conversationId: string;
-  viewerId: string;
-  peer: Peer;
-  initial: MessageRow[];
-}) {
+const FORMER: Peer = { id: "", username: "eski.uye", name: "Eski üye", avatar: null };
+
+export function ChatThread({ info, viewerId, initial }: { info: ConversationInfo; viewerId: string; initial: MessageRow[] }) {
+  const conversationId = info.id;
+  const isGroup = info.isGroup;
+  const peer = info.members[0] ?? FORMER;
+  const byId = new Map(info.members.map((m) => [m.id, m]));
+  const title = isGroup ? info.name ?? "Grup" : peer.name;
+
   const [msgs, setMsgs] = useState<Msg[]>(initial);
   const [text, setText] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
@@ -80,35 +79,56 @@ export function ChatThread({
     send(body);
   }
 
+  const memberLine = isGroup
+    ? info.members.length
+      ? `${info.members
+          .slice(0, 3)
+          .map((m) => m.username)
+          .join(", ")}${info.members.length > 3 ? ` ve ${info.members.length - 3} kişi daha` : ""}`
+      : "Grupta sadece sen varsın"
+    : peer.username;
+
   return (
     <div className="mx-auto flex h-dvh max-w-[600px] flex-col">
       <header className="safe-top border-b border-line bg-bg">
         <div className="flex h-[60px] items-center gap-2 px-1">
-          <Link href="/mesajlar" aria-label="Mesajlara dön" className="grid size-11 place-items-center">
+          <Link href={routes.inbox} aria-label="Mesajlara dön" className="grid size-11 shrink-0 place-items-center">
             <ChevronLeft size={30} strokeWidth={1.8} />
           </Link>
-          <Link href={routes.profile(peer.username)} className="flex min-w-0 items-center gap-2.5">
-            <Avatar src={peer.avatar} username={peer.username} size={36} />
+          <Link
+            href={isGroup ? routes.groupInfo(conversationId) : routes.profile(peer.username)}
+            className="flex min-w-0 flex-1 items-center gap-2.5"
+          >
+            {isGroup ? <GroupAvatar members={info.members} size={36} /> : <Avatar src={peer.avatar} username={peer.username} size={36} />}
             <span className="min-w-0 leading-tight">
-              <span className="block truncate font-semibold">{peer.name}</span>
-              <span className="block truncate text-xs text-muted">{peer.username}</span>
+              <span className="block truncate font-semibold">{title}</span>
+              <span className="block truncate text-xs text-muted">{memberLine}</span>
             </span>
           </Link>
+          {isGroup && (
+            <Link href={routes.groupInfo(conversationId)} aria-label="Grup bilgisi" className="grid size-11 shrink-0 place-items-center">
+              <Info size={24} strokeWidth={1.8} />
+            </Link>
+          )}
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto px-3 py-4" role="log" aria-live="polite" aria-label={`${peer.name} ile mesajlar`}>
+      <div className="flex-1 overflow-y-auto px-3 py-4" role="log" aria-live="polite" aria-label={`${title} mesajları`}>
         <div className="mb-6 flex flex-col items-center text-center">
-          <Avatar src={peer.avatar} username={peer.username} size={88} />
-          <p className="mt-2 text-lg font-bold">{peer.name}</p>
-          <p className="text-muted">{peer.username} · Zurna</p>
-          <Link href={routes.profile(peer.username)} className="mt-3 rounded-lg bg-elev px-4 py-2 text-[13px] font-semibold">
-            Profili gör
+          {isGroup ? <GroupAvatar members={info.members} size={88} /> : <Avatar src={peer.avatar} username={peer.username} size={88} />}
+          <p className="mt-2 text-lg font-bold">{title}</p>
+          <p className="text-muted">{isGroup ? `${info.members.length + 1} kişilik arkadaş grubu` : `${peer.username} · Looply`}</p>
+          <Link
+            href={isGroup ? routes.groupInfo(conversationId) : routes.profile(peer.username)}
+            className="mt-3 rounded-lg bg-elev px-4 py-2 text-[13px] font-semibold"
+          >
+            {isGroup ? "Grup bilgisi" : "Profili gör"}
           </Link>
         </div>
         <ul className="space-y-0.5">
           {msgs.map((m, k) => {
             const mine = m.senderId === viewerId;
+            const sender = mine ? null : byId.get(m.senderId) ?? (isGroup ? FORMER : peer);
             const nextSame = msgs[k + 1]?.senderId === m.senderId;
             const prevSame = msgs[k - 1]?.senderId === m.senderId;
             const gap = k > 0 && new Date(m.createdAt).getTime() - new Date(msgs[k - 1].createdAt).getTime() > 30 * 6e4;
@@ -119,17 +139,22 @@ export function ChatThread({
                     {new Date(m.createdAt).toLocaleString("tr-TR", { weekday: "short", hour: "2-digit", minute: "2-digit" })}
                   </p>
                 )}
-                <div className={`flex items-end gap-2 ${mine ? "justify-end" : ""} ${!prevSame && k > 0 ? "mt-2" : ""}`}>
-                  {!mine && (
+                {isGroup && sender && (!prevSame || gap) && (
+                  <p className="mt-2 pl-11 text-xs text-muted">{sender.username}</p>
+                )}
+                <div className={`flex items-end gap-2 ${mine ? "justify-end" : ""} ${!prevSame && k > 0 && !(isGroup && sender) ? "mt-2" : ""}`}>
+                  {!mine && sender && (
                     <span className="w-7 shrink-0">
-                      {!nextSame && <Avatar src={peer.avatar} username={peer.username} size={28} />}
+                      {!nextSame && <Avatar src={sender.avatar} username={sender.username} size={28} />}
                     </span>
                   )}
                   <p
                     className={`max-w-[75%] px-3.5 py-2 text-[15px] leading-snug break-words whitespace-pre-wrap ${
                       mine ? "bg-accent text-white" : "bg-elev"
                     } ${m.pending ? "opacity-60" : ""} rounded-[20px] ${
-                      mine ? (nextSame ? "rounded-br-md" : "") + (prevSame ? " rounded-tr-md" : "") : (nextSame ? "rounded-bl-md" : "") + (prevSame ? " rounded-tl-md" : "")
+                      mine
+                        ? (nextSame ? "rounded-br-md" : "") + (prevSame ? " rounded-tr-md" : "")
+                        : (nextSame ? "rounded-bl-md" : "") + (prevSame ? " rounded-tl-md" : "")
                     }`}
                   >
                     {m.body}
@@ -160,7 +185,7 @@ export function ChatThread({
             value={text}
             onChange={(e) => setText(e.target.value)}
             maxLength={2000}
-            placeholder="Mesaj yaz…"
+            placeholder={isGroup ? "Gruba mesaj yaz…" : "Mesaj yaz…"}
             autoComplete="off"
             enterKeyHint="send"
             className="h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted"

@@ -19,7 +19,7 @@ export function Suggestions({ users, layout }: { users: UserRow[]; layout: "row"
                 <span className="block truncate text-muted">{u.note ?? u.name}</span>
               </span>
             </Link>
-            <FollowButton userId={u.id} username={u.username} initial={false} />
+            <FollowButton userId={u.id} username={u.username} initial={false} isPrivate={u.isPrivate} requested={u.requested} />
           </li>
         ))}
       </ul>
@@ -47,7 +47,7 @@ export function Suggestions({ users, layout }: { users: UserRow[]; layout: "row"
               <span className="mt-2 block w-full truncate font-semibold">{u.username}</span>
               <span className="block w-full truncate text-xs text-muted">{u.note ?? u.name}</span>
             </Link>
-            <FollowButton userId={u.id} username={u.username} initial={false} className="mt-3 w-full" />
+            <FollowButton userId={u.id} username={u.username} initial={false} isPrivate={u.isPrivate} requested={u.requested} className="mt-3 w-full" />
           </li>
         ))}
       </ul>

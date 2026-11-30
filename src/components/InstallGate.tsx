@@ -6,7 +6,7 @@ import { asset } from "@/lib/routes";
 import { Wordmark } from "./Wordmark";
 
 /**
- * Zurna is an app, not a website: in a normal browser tab the only thing shown is
+ * Looply is an app, not a website: in a normal browser tab the only thing shown is
  * "download the app". The full app runs once it is opened from the home screen
  * (display-mode: standalone). Local development skips the gate; add ?indir=1 to preview it.
  */
@@ -93,7 +93,7 @@ function InstallScreen() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={asset("/icons/logo-rounded.png")}
-          alt="Zurna uygulama simgesi"
+          alt="Looply uygulama simgesi"
           width={96}
           height={96}
           className="rounded-[22px] shadow-[0_8px_24px_rgb(0_0_0/0.18)]"
@@ -108,9 +108,9 @@ function InstallScreen() {
         {installed ? (
           <div role="status" className="mt-8 w-full rounded-2xl bg-elev-2 px-5 py-5">
             <p className="flex items-center justify-center gap-2 font-semibold">
-              <Check size={20} className="text-accent-text" /> Zurna yüklendi
+              <Check size={20} className="text-accent-text" /> Looply yüklendi
             </p>
-            <p className="mt-1 text-[14px] text-muted">Ana ekranındaki Zurna simgesine dokunup uygulamayı aç.</p>
+            <p className="mt-1 text-[14px] text-muted">Ana ekranındaki Looply simgesine dokunup uygulamayı aç.</p>
           </div>
         ) : prompt ? (
           <button
@@ -126,7 +126,7 @@ function InstallScreen() {
       </div>
 
       <p className="pb-6 text-center text-xs text-muted">
-        Zurna sadece uygulama olarak çalışır. Kayıt ve giriş uygulamanın içinde yapılır.
+        Looply sadece uygulama olarak çalışır. Kayıt ve giriş uygulamanın içinde yapılır.
       </p>
     </main>
   );
@@ -147,7 +147,7 @@ function Steps({ platform }: { platform: Platform }) {
             Listeyi kaydırıp <PlusSquare size={17} className="inline -translate-y-px" aria-hidden /> <b>Ana Ekrana Ekle</b>&apos;ye dokun.
           </Step>
           <Step n={3}>
-            Sağ üstteki <b>Ekle</b>&apos;ye dokun, sonra ana ekranındaki <b>Zurna</b> simgesinden aç.
+            Sağ üstteki <b>Ekle</b>&apos;ye dokun, sonra ana ekranındaki <b>Looply</b> simgesinden aç.
           </Step>
         </ol>
       </section>
@@ -168,7 +168,7 @@ function Steps({ platform }: { platform: Platform }) {
             <b>Uygulamayı yükle</b> ya da <b>Ana ekrana ekle</b>&apos;yi seç.
           </Step>
           <Step n={3}>
-            <b>Yükle</b>&apos;ye dokun, sonra ana ekranındaki <b>Zurna</b> simgesinden aç.
+            <b>Yükle</b>&apos;ye dokun, sonra ana ekranındaki <b>Looply</b> simgesinden aç.
           </Step>
         </ol>
         <p className="mt-4 text-center text-[13px] text-muted">
@@ -184,7 +184,7 @@ function Steps({ platform }: { platform: Platform }) {
         Telefonundan aç
       </h2>
       <p className="mt-2 text-[14px] text-muted">
-        Zurna bir telefon uygulamasıdır. Bu adresi telefonunda Safari (iPhone) ya da Chrome (Android) ile açıp ana ekrana
+        Looply bir telefon uygulamasıdır. Bu adresi telefonunda Safari (iPhone) ya da Chrome (Android) ile açıp ana ekrana
         ekle.
       </p>
       <p className="mt-4 rounded-xl bg-elev-2 px-4 py-3 font-semibold break-all select-all">

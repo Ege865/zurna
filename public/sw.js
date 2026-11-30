@@ -1,6 +1,6 @@
-// Zurna service worker: installable PWA + offline fallback.
+// Looply service worker: installable PWA + offline fallback.
 // Paths are relative to the scope, so it works at user.github.io/<repo>/ as well as at a domain root.
-const CACHE = "zurna-v2";
+const CACHE = "looply-v3";
 const BASE = new URL(self.registration.scope).pathname;
 const OFFLINE = `${BASE}offline.html`;
 

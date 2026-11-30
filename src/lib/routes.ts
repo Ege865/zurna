@@ -17,6 +17,8 @@ export const routes = {
   story: (userId: string) => q("/hikaye", { k: userId }),
   inbox: "/mesajlar",
   chat: (id: string) => q("/mesajlar/sohbet", { id }),
+  newGroup: "/mesajlar/yeni-grup",
+  groupInfo: (id: string) => q("/mesajlar/grup", { id }),
   activity: "/bildirimler",
   settings: "/ayarlar",
   login: "/giris",

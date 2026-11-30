@@ -16,7 +16,7 @@ Turkish young people, mostly 18–25 and university students, using a phone one-
 
 ## Product Purpose
 
-Zurna is a domestic (yerli) social network: posts, stories, reels, şipşak photos, following, and direct messages. In the test phase it is installed from the browser to the home screen. Success means a friend group can move their daily sharing and messaging here without having to learn anything new.
+Looply is a domestic (yerli) social network: posts, stories, reels, şipşak photos, following, and direct messages. In the test phase it is installed from the browser to the home screen. Success means a friend group can move their daily sharing and messaging here without having to learn anything new.
 
 ## Positioning
 
@@ -35,13 +35,15 @@ A Turkish-first social app built around the friend group (tayfa) rather than the
 - Reels: vertical short video feed.
 - Şipşak: in-app camera only (no gallery, no filters), visible to followers for 24 hours.
 - Follow / unfollow, profiles, explore/search.
-- Direct messages one-to-one.
+- Direct messages one-to-one and friend groups (group chat, up to 50 people).
+- Private or public accounts: private ones are followed by request; non-approved users see no posts, reels or stories.
+- Day/night mode chosen only in Settings (default day), never from the system theme.
 - No server code: every rule must be enforced in Supabase RLS. Login is by email (looking up emails by username would expose them). No push notifications yet.
-- Undecided: moderation/reporting flow, private accounts, group chats, notifications.
+- Undecided: moderation/reporting flow, push notifications.
 
 ## Brand Commitments
 
-- Name: "Zurna" (user-chosen 2026-11-30; renamed from "Mangal Tayfa").
+- Name: "Looply" (user-chosen 2026-11-30; earlier "Zurna", before that "Mangal Tayfa").
 - Standing preference (user, 2026-11-30): the interface should be as close to Instagram as possible ("ayırt edilemeyecek kadar"). Layout, gestures, density and controls follow Instagram at full fidelity. Only the name, wordmark, app icon and accent colour are our own (store review and trademark), never Instagram's logo, gradient or brand marks.
 - Must never look like generic AI-made UI.
 

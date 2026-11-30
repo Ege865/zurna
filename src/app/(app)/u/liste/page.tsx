@@ -45,7 +45,7 @@ export default function FollowListPage() {
                   <span className="block truncate text-muted">{u.name}</span>
                 </span>
               </Link>
-              {u.id !== viewer.id && <FollowButton userId={u.id} username={u.username} initial={u.isFollowing} />}
+              {u.id !== viewer.id && <FollowButton userId={u.id} username={u.username} initial={u.isFollowing} isPrivate={u.isPrivate} requested={u.requested} />}
             </li>
           ))}
         </ul>

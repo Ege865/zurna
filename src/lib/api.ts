@@ -4,11 +4,12 @@ import { supabase, MEDIA_BUCKET } from "./supabase";
 import type {
   ActivityRow,
   CommentRow,
+  ConversationInfo,
   ConversationRow,
+  FollowRequest,
   FeedPost,
   GridPost,
   MessageRow,
-  Peer,
   ProfileData,
   StoryReel,
   TrayItem,
@@ -80,8 +81,17 @@ export async function usernameAvailable(u: string) {
 }
 
 export async function getViewerProfile(id: string): Promise<Viewer | null> {
-  const r = must(await supabase.from("profiles").select("id,username,name,bio,avatar_url").eq("id", id).maybeSingle()) as Row | null;
-  return r ? { id: r.id, username: r.username, name: r.name, bio: r.bio, avatar: r.avatar_url } : null;
+  const r = must(
+    await supabase.from("profiles").select("id,username,name,bio,avatar_url,is_private").eq("id", id).maybeSingle(),
+  ) as Row | null;
+  return r
+    ? { id: r.id, username: r.username, name: r.name, bio: r.bio, avatar: r.avatar_url, isPrivate: !!r.is_private }
+    : null;
+}
+
+export async function setPrivate(isPrivate: boolean) {
+  const id = await myId();
+  must(await supabase.from("profiles").update({ is_private: isPrivate }).eq("id", id));
 }
 
 export async function updateProfile(input: { name: string; username: string; bio: string; avatar: string | null }) {
@@ -267,6 +277,8 @@ export async function getProfile(username: string): Promise<ProfileData | null> 
     isFollowing: r.is_following,
     followsMe: r.follows_me,
     hasStory: r.has_story,
+    isPrivate: !!r.is_private,
+    requested: !!r.requested,
   };
 }
 
@@ -276,6 +288,8 @@ const toUser = (r: Row): UserRow => ({
   name: r.name,
   avatar: r.avatar,
   isFollowing: r.is_following ?? false,
+  isPrivate: !!r.is_private,
+  requested: !!r.requested,
   note: r.note,
 });
 
@@ -298,6 +312,27 @@ export async function toggleFollow(userId: string, follow: boolean) {
   else must(await supabase.from("follows").delete().eq("follower_id", id).eq("following_id", userId));
 }
 
+/** Private accounts: send or withdraw a follow request. */
+export async function requestFollow(userId: string, send: boolean) {
+  const id = await myId();
+  if (send)
+    must(await supabase.from("follow_requests").upsert({ requester_id: id, target_id: userId }, { ignoreDuplicates: true }));
+  else must(await supabase.from("follow_requests").delete().eq("requester_id", id).eq("target_id", userId));
+}
+
+export async function getIncomingRequests(): Promise<FollowRequest[]> {
+  const rows = must(await supabase.rpc("incoming_requests")) as Row[];
+  return rows.map((r) => ({ id: r.id, username: r.username, name: r.name, avatar: r.avatar, at: r.at }));
+}
+
+export async function answerRequest(requesterId: string, accept: boolean) {
+  if (accept) must(await supabase.rpc("accept_follow_request", { requester: requesterId }));
+  else {
+    const id = await myId();
+    must(await supabase.from("follow_requests").delete().eq("requester_id", requesterId).eq("target_id", id));
+  }
+}
+
 export async function getActivity(): Promise<ActivityRow[]> {
   const rows = must(await supabase.rpc("activity")) as Row[];
   return rows.map((r) => ({
@@ -317,15 +352,53 @@ export async function getConversations(): Promise<ConversationRow[]> {
   const rows = must(await supabase.rpc("inbox")) as Row[];
   return rows.map((r) => ({
     id: r.id,
+    isGroup: !!r.is_group,
+    title: r.title ?? r.username ?? "Sohbet",
     otherId: r.other_id,
     username: r.username,
-    name: r.name,
     avatar: r.avatar,
+    memberCount: r.member_count ?? 2,
     lastBody: r.last_body,
+    lastSender: r.last_sender,
     lastAt: r.last_at,
     lastFromMe: r.last_from_me,
     unread: r.unread,
   }));
+}
+
+/** Chat header + member list. Returns null when the viewer is not a member. */
+export async function getConversationInfo(conversationId: string): Promise<ConversationInfo | null> {
+  const id = await myId();
+  const c = must(
+    await supabase.from("conversations").select("id,is_group,name,created_by").eq("id", conversationId).maybeSingle(),
+  ) as Row | null;
+  if (!c) return null;
+  const rows = must(
+    await supabase
+      .from("conversation_members")
+      .select("user_id,profiles(id,username,name,avatar_url)")
+      .eq("conversation_id", conversationId),
+  ) as Row[];
+  const members = rows
+    .filter((r) => r.user_id !== id && r.profiles)
+    .map((r) => ({ id: r.profiles.id, username: r.profiles.username, name: r.profiles.name, avatar: r.profiles.avatar_url }));
+  return { id: c.id, isGroup: !!c.is_group, name: c.name, createdBy: c.created_by, members };
+}
+
+export async function createGroup(name: string, memberIds: string[]) {
+  return must(await supabase.rpc("create_group", { group_name: name, members: memberIds })) as string;
+}
+
+export async function addGroupMembers(conversationId: string, memberIds: string[]) {
+  must(await supabase.rpc("add_group_members", { conv: conversationId, members: memberIds }));
+}
+
+export async function renameGroup(conversationId: string, name: string) {
+  must(await supabase.rpc("rename_group", { conv: conversationId, new_name: name }));
+}
+
+export async function leaveGroup(conversationId: string) {
+  must(await supabase.rpc("leave_group", { conv: conversationId }));
 }
 
 export async function getUnreadCount() {
@@ -334,20 +407,6 @@ export async function getUnreadCount() {
 
 export async function openConversation(userId: string) {
   return must(await supabase.rpc("open_conversation", { other: userId })) as string;
-}
-
-export async function getConversationPeer(conversationId: string): Promise<Peer | null> {
-  const id = await myId();
-  const r = must(
-    await supabase
-      .from("conversation_members")
-      .select("user_id,profiles(id,username,name,avatar_url)")
-      .eq("conversation_id", conversationId)
-      .neq("user_id", id)
-      .maybeSingle(),
-  ) as Row | null;
-  const p = r?.profiles;
-  return p ? { id: p.id, username: p.username, name: p.name, avatar: p.avatar_url } : null;
 }
 
 const toMsg = (r: Row): MessageRow => ({ id: r.id, senderId: r.sender_id, body: r.body, createdAt: r.created_at });

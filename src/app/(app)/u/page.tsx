@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Bookmark, Camera, Clapperboard, Grid3x3, Menu } from "lucide-react";
+import { Bookmark, Camera, Clapperboard, Grid3x3, Lock, Menu } from "lucide-react";
 import { useViewer } from "@/lib/auth";
 import { useLoad } from "@/lib/useLoad";
 import { getProfile, getSavedGrid, getUserGrid, openConversation, friendlyError } from "@/lib/api";
@@ -27,10 +27,16 @@ export default function ProfilePage() {
   const profile = useLoad(() => getProfile(username), [username]);
   const p = profile.data;
   const isMe = p?.id === viewer.id;
+  const locked = !!p && p.isPrivate && !p.isFollowing && !isMe;
   const tab = sekme === "reels" ? "reels" : sekme === "kaydedilen" && isMe ? "saved" : "posts";
   const grid = useLoad(
-    () => (!p ? Promise.resolve([]) : tab === "saved" ? getSavedGrid() : getUserGrid(p.id, tab === "reels" ? "reel" : "post")),
-    [p?.id, tab],
+    () =>
+      !p || locked
+        ? Promise.resolve([])
+        : tab === "saved"
+          ? getSavedGrid()
+          : getUserGrid(p.id, tab === "reels" ? "reel" : "post"),
+    [p?.id, tab, locked],
   );
 
   if (profile.error) return <ErrorState message={profile.error} onRetry={profile.reload} />;
@@ -55,7 +61,15 @@ export default function ProfilePage() {
 
   return (
     <>
-      <TopBar title={p.username} titleClassName="text-xl">
+      <TopBar
+        title={
+          <span className="inline-flex items-center gap-1.5">
+            {p.isPrivate && <Lock size={17} strokeWidth={2.2} aria-label="Gizli hesap" />}
+            {p.username}
+          </span>
+        }
+        titleClassName="text-xl"
+      >
         {isMe ? (
           <Link href={routes.settings} aria-label="Ayarlar ve hesap" className="grid size-11 place-items-center">
             <Menu size={26} strokeWidth={1.8} />
@@ -77,14 +91,29 @@ export default function ProfilePage() {
               <dt className="text-[13px]">gönderi</dt>
               <dd className="text-[17px] font-bold">{count(p.postCount)}</dd>
             </div>
-            <Link href={routes.followList(p.username, "takipciler")} className="flex flex-col-reverse">
-              <dt className="text-[13px]">takipçi</dt>
-              <dd className="text-[17px] font-bold">{count(p.followerCount)}</dd>
-            </Link>
-            <Link href={routes.followList(p.username, "takip")} className="flex flex-col-reverse">
-              <dt className="text-[13px]">takip</dt>
-              <dd className="text-[17px] font-bold">{count(p.followingCount)}</dd>
-            </Link>
+            {locked ? (
+              <>
+                <div className="flex flex-col-reverse">
+                  <dt className="text-[13px]">takipçi</dt>
+                  <dd className="text-[17px] font-bold">{count(p.followerCount)}</dd>
+                </div>
+                <div className="flex flex-col-reverse">
+                  <dt className="text-[13px]">takip</dt>
+                  <dd className="text-[17px] font-bold">{count(p.followingCount)}</dd>
+                </div>
+              </>
+            ) : (
+              <>
+                <Link href={routes.followList(p.username, "takipciler")} className="flex flex-col-reverse">
+                  <dt className="text-[13px]">takipçi</dt>
+                  <dd className="text-[17px] font-bold">{count(p.followerCount)}</dd>
+                </Link>
+                <Link href={routes.followList(p.username, "takip")} className="flex flex-col-reverse">
+                  <dt className="text-[13px]">takip</dt>
+                  <dd className="text-[17px] font-bold">{count(p.followingCount)}</dd>
+                </Link>
+              </>
+            )}
           </dl>
         </div>
 
@@ -109,7 +138,17 @@ export default function ProfilePage() {
             </>
           ) : (
             <>
-              <FollowButton userId={p.id} username={p.username} initial={p.isFollowing} followsMe={p.followsMe} className="flex-1" />
+              <FollowButton
+                key={`${p.id}-${p.isFollowing}-${p.requested}`}
+                userId={p.id}
+                username={p.username}
+                initial={p.isFollowing}
+                isPrivate={p.isPrivate}
+                requested={p.requested}
+                followsMe={p.followsMe}
+                className="flex-1"
+                onChange={() => profile.reload()}
+              />
               <button
                 type="button"
                 onClick={message}
@@ -128,6 +167,20 @@ export default function ProfilePage() {
         )}
       </section>
 
+      {locked ? (
+        <section className="mt-5 flex flex-col items-center border-t border-line px-8 py-12 text-center">
+          <span className="grid size-16 place-items-center rounded-full border-2 border-fg" aria-hidden>
+            <Lock size={28} strokeWidth={1.8} />
+          </span>
+          <h2 className="mt-4 text-[17px] font-bold">Bu hesap gizli</h2>
+          <p className="mt-1 max-w-[30ch] text-muted">
+            {p.requested
+              ? "Takip isteğin gönderildi. Onaylandığında fotoğraflarını, videolarını ve hikâyelerini görebilirsin."
+              : "Fotoğraflarını, videolarını ve hikâyelerini görmek için takip et."}
+          </p>
+        </section>
+      ) : (
+      <>
       <nav aria-label="Profil bölümleri" className="mt-5 flex border-t border-line">
         {tabs.map((t) => {
           const active = tab === t.id;
@@ -168,6 +221,8 @@ export default function ProfilePage() {
             </Link>
           )}
         </div>
+      )}
+      </>
       )}
     </>
   );

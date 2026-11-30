@@ -8,7 +8,9 @@ import { useLoad } from "@/lib/useLoad";
 import { friendlyError, getConversations, getFollowList, openConversation } from "@/lib/api";
 import { routes } from "@/lib/routes";
 import { timeAgo } from "@/lib/format";
+import { UsersRound } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
+import { GroupAvatar } from "@/components/GroupAvatar";
 import { TopBar } from "@/components/TopBar";
 import { ErrorState, Spinner } from "@/components/Gate";
 
@@ -31,12 +33,30 @@ export default function InboxPage() {
   }
 
   const convos = data?.[0] ?? [];
-  const withChat = new Set(convos.map((c) => c.otherId));
+  const withChat = new Set(convos.filter((c) => !c.isGroup).map((c) => c.otherId));
   const starters = (data?.[1] ?? []).filter((u) => !withChat.has(u.id));
 
   return (
     <>
-      <TopBar title={viewer.username} back={routes.home} />
+      <TopBar title={viewer.username} back={routes.home}>
+        <Link href={routes.newGroup} aria-label="Yeni arkadaş grubu" className="grid size-11 shrink-0 place-items-center">
+          <UsersRound size={25} strokeWidth={1.8} />
+        </Link>
+      </TopBar>
+      {data && (
+        <Link
+          href={routes.newGroup}
+          className="mx-4 mt-3 flex items-center gap-3 rounded-xl border border-line px-4 py-3 hover:bg-elev-2"
+        >
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-white">
+            <UsersRound size={22} />
+          </span>
+          <span className="min-w-0">
+            <span className="block font-semibold">Arkadaş grubu oluştur</span>
+            <span className="block text-[13px] text-muted">Arkadaşlarını bir araya topla, grup sohbeti başlat.</span>
+          </span>
+        </Link>
+      )}
       {error ? (
         <ErrorState message={error} onRetry={reload} />
       ) : !data ? (
@@ -84,11 +104,22 @@ export default function InboxPage() {
                 {convos.map((c) => (
                   <li key={c.id}>
                     <Link href={routes.chat(c.id)} className="flex items-center gap-3 px-4 py-2 hover:bg-elev-2">
-                      <Avatar src={c.avatar} username={c.username} size={56} />
+                      {c.isGroup ? (
+                        <GroupAvatar members={c.username ? [{ username: c.username, avatar: null }] : []} size={56} />
+                      ) : (
+                        <Avatar src={c.avatar} username={c.username ?? "?"} size={56} />
+                      )}
                       <span className="min-w-0 flex-1">
-                        <span className={`block truncate ${c.unread ? "font-bold" : ""}`}>{c.name}</span>
+                        <span className={`flex items-center gap-1.5 truncate ${c.unread ? "font-bold" : ""}`}>
+                          <span className="truncate">{c.title}</span>
+                          {c.isGroup && <span className="tabular shrink-0 text-[13px] font-normal text-muted">· {c.memberCount}</span>}
+                        </span>
                         <span className={`block truncate text-[13px] ${c.unread ? "font-semibold text-fg" : "text-muted"}`}>
-                          {c.lastBody ? `${c.lastFromMe ? "Sen: " : ""}${c.lastBody}` : "Sohbeti başlat"}
+                          {c.lastBody
+                            ? `${c.lastFromMe ? "Sen: " : c.isGroup && c.lastSender ? `${c.lastSender}: ` : ""}${c.lastBody}`
+                            : c.isGroup
+                              ? "Grup oluşturuldu. İlk mesajı sen yaz."
+                              : "Sohbeti başlat"}
                           {c.lastAt && ` · ${timeAgo(c.lastAt)}`}
                         </span>
                       </span>

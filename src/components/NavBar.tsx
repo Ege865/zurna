@@ -68,10 +68,10 @@ export function NavBar({ username, avatar, unread }: Props) {
         aria-label="Ana gezinme"
         className="fixed inset-y-0 left-0 z-40 hidden w-[72px] flex-col border-r border-line bg-bg px-3 py-6 md:flex xl:w-[244px]"
       >
-        <Link href="/" className="mb-8 hidden px-3 xl:block" aria-label="Zurna ana sayfa">
+        <Link href="/" className="mb-8 hidden px-3 xl:block" aria-label="Looply ana sayfa">
           <Wordmark />
         </Link>
-        <Link href="/" className="mb-8 grid place-items-center xl:hidden" aria-label="Zurna ana sayfa">
+        <Link href="/" className="mb-8 grid place-items-center xl:hidden" aria-label="Looply ana sayfa">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={asset("/icons/logo-rounded.png")} alt="" width={28} height={28} />
         </Link>

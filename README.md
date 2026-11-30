@@ -1,4 +1,4 @@
-# Zurna
+# Looply
 
 Yerli sosyal medya uygulaması (test sürümü). GitHub Pages'te yayınlanır, telefona "Ana ekrana ekle" ile kurulur (PWA). Veriler, fotoğraflar ve mesajlar Supabase'de durur.
 
@@ -16,7 +16,7 @@ Sunucu yok: telefon doğrudan Supabase ile konuşur. Kimin neyi görüp değişt
 
 ### 1. Supabase projesi
 1. supabase.com → **New project**. Bölge olarak **Frankfurt (eu-central-1)** seç (Türkiye'ye en yakın).
-2. Sol menü **SQL Editor** → **New query** → `supabase/schema.sql` dosyasının tamamını yapıştır → **Run**.
+2. Sol menü **SQL Editor** → **New query** → önce `supabase/schema.sql`, sonra `supabase/002_gizli_hesap_ve_gruplar.sql` dosyasının tamamını yapıştır → **Run** (her biri için ayrı ayrı, bu sırayla).
 3. **Authentication → Sign In / Providers → Email**: test aşamasında **Confirm email** kapalıysa kayıt anında giriş yapar. Açık kalırsa kullanıcılar e-postadaki bağlantıya dokunmalı (Supabase'in ücretsiz e-posta gönderimi saatte birkaç e-postayla sınırlı).
 4. **Authentication → URL Configuration**: *Site URL* olarak GitHub Pages adresini yaz (ör. `https://KULLANICI.github.io/zurna/`), *Redirect URLs*'e de aynısını ve `http://localhost:3000/` ekle.
 5. **Project Settings → API** (ya da üstteki **Connect**): *Project URL* ve *anon / publishable key* değerlerini al.
@@ -48,8 +48,9 @@ Depoda **Settings → Pages → Source: Deploy from a branch → gh-pages / (roo
 - Reels (dikey kaydırmalı video akışı)
 - Şipşak (sadece uygulama içi kamera, filtresiz, 24 saat)
 - Takip, profil, takipçi listeleri, keşfet ve kişi arama
-- Birebir mesajlaşma, **anında** iletim (Supabase Realtime), okunmamış rozeti
-- Bildirimler, profil düzenleme, açık/koyu tema
+- Birebir ve **arkadaş grubu** sohbetleri, **anında** iletim (Supabase Realtime), okunmamış rozeti
+- Gizli / herkese açık hesap: gizli hesaplar takip isteğiyle takip edilir, onaylanmayanlar gönderi, reels ve hikâye göremez
+- Bildirimler ve takip istekleri, profil düzenleme, gece/gündüz modu (sadece Ayarlar'dan)
 
 Fotoğraflar yüklenmeden önce telefonda küçültülür ve konum (EXIF) bilgisi silinir. Dosya sınırı 50 MB.
 
@@ -58,6 +59,7 @@ Fotoğraflar yüklenmeden önce telefonda küçültülür ve konum (EXIF) bilgis
 | Dosya | Ne yapar |
 |---|---|
 | `supabase/schema.sql` | Tablolar, güvenlik kuralları, ekranların okuma fonksiyonları, dosya deposu |
+| `supabase/002_gizli_hesap_ve_gruplar.sql` | Gizli hesap, takip istekleri, arkadaş grupları (schema.sql'den sonra çalıştırılır) |
 | `supabase/reset.sql` | Her şeyi silip baştan kurmak için (dikkat: veriler gider) |
 | `src/lib/api.ts` | Uygulamanın Supabase'e yaptığı bütün çağrılar |
 | `src/lib/routes.ts` | Sayfa adresleri (GitHub Pages yüzünden `/u?ad=elif.k` biçiminde) |
