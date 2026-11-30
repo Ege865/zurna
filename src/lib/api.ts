@@ -385,6 +385,24 @@ export async function getConversationInfo(conversationId: string): Promise<Conve
   return { id: c.id, isGroup: !!c.is_group, name: c.name, createdBy: c.created_by, members };
 }
 
+/** People you can add to a friend group: everyone you follow plus everyone you already chat with 1:1. */
+export async function getGroupCandidates(viewerId: string): Promise<UserRow[]> {
+  const [following, convos] = await Promise.all([getFollowList(viewerId, "following"), getConversations()]);
+  const seen = new Set(following.map((u) => u.id));
+  const fromChats: UserRow[] = convos
+    .filter((c) => !c.isGroup && c.otherId && c.username && !seen.has(c.otherId))
+    .map((c) => ({
+      id: c.otherId!,
+      username: c.username!,
+      name: c.title,
+      avatar: c.avatar,
+      isFollowing: false,
+      isPrivate: false,
+      requested: false,
+    }));
+  return [...following, ...fromChats];
+}
+
 export async function createGroup(name: string, memberIds: string[]) {
   return must(await supabase.rpc("create_group", { group_name: name, members: memberIds })) as string;
 }

@@ -44,7 +44,7 @@ export function PeoplePicker({
       </div>
       {list.length === 0 ? (
         <p className="px-8 py-10 text-center text-muted">
-          {people.length === 0 ? "Gruba ekleyebilmek için önce birilerini takip et." : "Bu aramayla eşleşen kimse yok."}
+          {people.length === 0 ? "Gruba ekleyebilmek için önce birilerini takip et ya da onlarla mesajlaş." : "Bu aramayla eşleşen kimse yok."}
         </p>
       ) : (
         <ul>

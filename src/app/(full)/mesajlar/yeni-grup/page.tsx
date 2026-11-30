@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 import { X } from "lucide-react";
 import { useViewer } from "@/lib/auth";
 import { useLoad } from "@/lib/useLoad";
-import { createGroup, friendlyError, getFollowList } from "@/lib/api";
+import { createGroup, friendlyError, getGroupCandidates } from "@/lib/api";
 import { routes } from "@/lib/routes";
 import { PeoplePicker } from "@/components/PeoplePicker";
 import { ErrorState, Spinner } from "@/components/Gate";
@@ -14,7 +14,7 @@ export default function NewGroupPage() {
   const viewer = useViewer();
   const router = useRouter();
   const nameId = useId();
-  const { data, error, reload } = useLoad(() => getFollowList(viewer.id, "following"), [viewer.id]);
+  const { data, error, reload } = useLoad(() => getGroupCandidates(viewer.id), [viewer.id]);
   const [name, setName] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);

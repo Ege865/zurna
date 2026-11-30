@@ -6,7 +6,7 @@ import { useEffect, useId, useState } from "react";
 import { ChevronLeft, LogOut, UserPlus } from "lucide-react";
 import { useViewer } from "@/lib/auth";
 import { useLoad } from "@/lib/useLoad";
-import { addGroupMembers, friendlyError, getConversationInfo, getFollowList, leaveGroup, renameGroup } from "@/lib/api";
+import { addGroupMembers, friendlyError, getConversationInfo, getGroupCandidates, leaveGroup, renameGroup } from "@/lib/api";
 import { routes } from "@/lib/routes";
 import { Avatar } from "@/components/Avatar";
 import { GroupAvatar } from "@/components/GroupAvatar";
@@ -19,7 +19,7 @@ export default function GroupInfoPage() {
   const id = useSearchParams().get("id") ?? "";
   const nameId = useId();
   const info = useLoad(() => getConversationInfo(id), [id]);
-  const following = useLoad(() => getFollowList(viewer.id, "following"), [viewer.id]);
+  const following = useLoad(() => getGroupCandidates(viewer.id), [viewer.id]);
   const [name, setName] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
