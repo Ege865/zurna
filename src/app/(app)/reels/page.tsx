@@ -29,7 +29,7 @@ export default function ReelsPage() {
             <>
               <Clapperboard size={56} strokeWidth={1.2} className="mx-auto" aria-hidden />
               <p className="mt-4 text-xl font-semibold">Henüz reels yok</p>
-              <p className="mt-2 text-white/75">Tayfanın ilk kısa videosunu sen paylaş.</p>
+              <p className="mt-2 text-white/75">Arkadaşların arasında ilk kısa videoyu sen paylaş.</p>
               <Link href={routes.create("reels")} className="mt-6 inline-flex h-11 items-center rounded-lg bg-accent px-5 font-semibold">
                 Reels paylaş
               </Link>

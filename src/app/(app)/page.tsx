@@ -54,7 +54,7 @@ export default function Home() {
           <StoryTray items={data[0]} viewer={viewer} />
           {data[1].length === 0 ? (
             <section className="px-4 py-10 text-center">
-              <h2 className="text-xl font-bold">Tayfanı kur</h2>
+              <h2 className="text-xl font-bold">Arkadaş grubunu oluştur</h2>
               <p className="mx-auto mt-2 max-w-[32ch] text-muted">
                 Arkadaşlarını takip et; gönderileri ve hikâyeleri burada görünsün.
               </p>
@@ -74,7 +74,7 @@ export default function Home() {
                   {i === 1 && data[2].length > 0 && <Suggestions users={data[2]} layout="row" />}
                 </div>
               ))}
-              <p className="px-4 py-10 text-center text-muted">Hepsini gördün. Tayfanın yeni paylaşımları burada görünecek.</p>
+              <p className="px-4 py-10 text-center text-muted">Hepsini gördün. Arkadaşlarının yeni paylaşımları burada görünecek.</p>
             </div>
           )}
         </>

@@ -100,7 +100,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         </h1>
         {mode === "signup" && (
           <p className="mb-5 text-center text-[15px] font-semibold text-muted">
-            Tayfanın fotoğraflarını ve videolarını görmek için kaydol.
+            Arkadaşlarının fotoğraflarını ve videolarını görmek için kaydol.
           </p>
         )}
         <form onSubmit={action} className="mt-6 space-y-2" noValidate aria-describedby={state?.error ? errId : undefined}>

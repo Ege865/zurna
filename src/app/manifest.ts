@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Zurna",
     short_name: "Zurna",
-    description: "Tayfanla anı paylaş: gönderi, hikâye, reels, şipşak ve mesajlar.",
+    description: "Arkadaşlarınla anı paylaş: gönderi, hikâye, reels, şipşak ve mesajlar.",
     lang: "tr",
     id: `${base}/`,
     start_url: `${base}/`,
