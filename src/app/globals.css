@@ -1,26 +1,170 @@
 @import "tailwindcss";
 
+/*
+ * Zurna tokens. Structure and neutrals follow the category standard
+ * (the familiar photo-social layout); brand lives in the ember accent and wordmark.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --bg: #ffffff;
+  --fg: #0a0a0a;
+  --muted: #6b6b6b; /* 5.3:1 on white */
+  --line: #dbdbdb;
+  --elev: #efefef;
+  --elev-2: #fafafa;
+  --accent: #c2410c; /* buttons, white text 5.2:1 */
+  --accent-press: #9a3412;
+  --accent-text: #c2410c; /* links on bg */
+  --like: #e11d48;
+  --ring-a: #fbbf24;
+  --ring-b: #f97316;
+  --ring-c: #dc2626;
+  --seen: #c7c7c7;
+  --scrim: rgb(0 0 0 / 0.55);
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  :root:not([data-theme="light"]) {
+    --bg: #000000;
+    --fg: #f5f5f5;
+    --muted: #a8a8a8;
+    --line: #262626;
+    --elev: #262626;
+    --elev-2: #121212;
+    --accent-text: #fb923c; /* 8.9:1 on black */
+    --like: #fb4d6d;
+    --seen: #3f3f3f;
+    color-scheme: dark;
   }
 }
 
+@theme inline {
+  --color-bg: var(--bg);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-elev: var(--elev);
+  --color-elev-2: var(--elev-2);
+  --color-accent: var(--accent);
+  --color-accent-press: var(--accent-press);
+  --color-accent-text: var(--accent-text);
+  --color-like: var(--like);
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-brand: var(--font-wordmark);
+}
+
+html {
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.4;
+  overscroll-behavior-y: none;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--ring-b) 35%, transparent);
+}
+
+input,
+textarea {
+  caret-color: var(--ring-b);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring-b);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+a {
+  text-underline-offset: 3px;
+}
+
+/* Inputs living inside a pill or bar: the container carries the focus ring. */
+.pill-field:focus-within {
+  outline: 2px solid var(--ring-b);
+  outline-offset: 2px;
+}
+.pill-field input:focus-visible,
+.bare-field:focus-visible {
+  outline: none;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Horizontal trays and carousels: native momentum, no visible bar. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.story-ring {
+  background: conic-gradient(from 210deg, var(--ring-a), var(--ring-b), var(--ring-c), var(--ring-b), var(--ring-a));
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@keyframes heart-pop {
+  0% { transform: scale(0.2); opacity: 0; }
+  15% { transform: scale(1.15); opacity: 0.95; }
+  30% { transform: scale(0.95); }
+  45%, 80% { transform: scale(1); opacity: 0.95; }
+  100% { transform: scale(1); opacity: 0; }
+}
+.heart-pop {
+  animation: heart-pop 900ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes like-bounce {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+.like-bounce {
+  animation: like-bounce 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes shimmer {
+  0% { background-position: -200px 0; }
+  100% { background-position: 200px 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--elev) 0, var(--elev-2) 80px, var(--elev) 160px) var(--elev);
+  background-size: 400px 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@keyframes flash-white {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+.shutter-flash {
+  animation: flash-white 350ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
 }

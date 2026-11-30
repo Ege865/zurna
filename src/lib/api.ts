@@ -1,0 +1,470 @@
+"use client";
+
+import { supabase, MEDIA_BUCKET } from "./supabase";
+import type {
+  ActivityRow,
+  CommentRow,
+  ConversationRow,
+  FeedPost,
+  GridPost,
+  MessageRow,
+  Peer,
+  ProfileData,
+  StoryReel,
+  TrayItem,
+  Uploaded,
+  UserRow,
+  Viewer,
+} from "./types";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Row = Record<string, any>;
+
+/** Turns Supabase/Postgres errors into short Turkish messages. */
+export function friendlyError(e: unknown): string {
+  const msg = String((e as { message?: string })?.message ?? e ?? "");
+  if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) return "Bağlantı yok. İnternetini kontrol edip tekrar dene.";
+  if (/Invalid login credentials/i.test(msg)) return "E-posta ya da şifre yanlış.";
+  if (/Email not confirmed/i.test(msg)) return "E-postanı henüz doğrulamadın. Gelen kutundaki bağlantıya dokun.";
+  if (/User already registered/i.test(msg)) return "Bu e-postayla zaten bir hesap var. Giriş yapmayı dene.";
+  if (/rate limit/i.test(msg)) return "Çok fazla deneme yapıldı. Birkaç dakika sonra tekrar dene.";
+  if (/Password should be/i.test(msg)) return "Şifre en az 8 karakter olmalı.";
+  if (/exceeded the maximum allowed size|Payload too large/i.test(msg)) return "Dosya çok büyük. En fazla 50 MB yükleyebilirsin.";
+  if (/mime type|not supported/i.test(msg)) return "Bu dosya türü desteklenmiyor. Fotoğraf ya da video seç.";
+  if (/JWT|not authenticated|Giriş yapman/i.test(msg)) return "Oturumun kapanmış. Tekrar giriş yap.";
+  if (/duplicate key.*username/i.test(msg)) return "Bu kullanıcı adı alınmış.";
+  return msg || "Bir şeyler ters gitti. Tekrar dene.";
+}
+
+function must<T>(res: { data: T | null; error: unknown }): T {
+  if (res.error) throw new Error(friendlyError(res.error));
+  return res.data as T;
+}
+
+async function myId() {
+  const { data } = await supabase.auth.getSession();
+  const id = data.session?.user.id;
+  if (!id) throw new Error("Oturumun kapanmış. Tekrar giriş yap.");
+  return id;
+}
+
+const toPost = (r: Row): FeedPost => ({
+  id: r.id,
+  kind: r.kind,
+  caption: r.caption,
+  location: r.location,
+  createdAt: r.created_at,
+  authorId: r.author_id,
+  username: r.username,
+  avatar: r.avatar,
+  likeCount: r.like_count,
+  commentCount: r.comment_count,
+  liked: r.liked,
+  saved: r.saved,
+  media: r.media ?? [],
+});
+
+const toGrid = (r: Row): GridPost => ({
+  id: r.id,
+  kind: r.kind,
+  cover: r.media?.[0] ?? null,
+  multi: (r.media?.length ?? 0) > 1,
+  likeCount: r.like_count,
+  commentCount: r.comment_count,
+});
+
+/* ---------- Auth ---------- */
+
+export async function usernameAvailable(u: string) {
+  return must(await supabase.rpc("username_available", { u })) as boolean;
+}
+
+export async function getViewerProfile(id: string): Promise<Viewer | null> {
+  const r = must(await supabase.from("profiles").select("id,username,name,bio,avatar_url").eq("id", id).maybeSingle()) as Row | null;
+  return r ? { id: r.id, username: r.username, name: r.name, bio: r.bio, avatar: r.avatar_url } : null;
+}
+
+export async function updateProfile(input: { name: string; username: string; bio: string; avatar: string | null }) {
+  const id = await myId();
+  must(
+    await supabase
+      .from("profiles")
+      .update({ name: input.name, username: input.username, bio: input.bio, avatar_url: input.avatar })
+      .eq("id", id),
+  );
+}
+
+/* ---------- Feed & posts ---------- */
+
+export async function getFeed() {
+  return (must(await supabase.rpc("feed")) as Row[]).map(toPost);
+}
+
+export async function getReels() {
+  const rows = must(
+    await supabase.from("post_cards").select("*").eq("kind", "reel").order("created_at", { ascending: false }).limit(30),
+  ) as Row[];
+  return rows.map(toPost);
+}
+
+export async function getPost(id: string) {
+  const r = must(await supabase.from("post_cards").select("*").eq("id", id).maybeSingle()) as Row | null;
+  return r ? toPost(r) : null;
+}
+
+export async function getUserGrid(userId: string, kind: "post" | "reel") {
+  const rows = must(
+    await supabase
+      .from("post_cards")
+      .select("id,kind,media,like_count,comment_count")
+      .eq("author_id", userId)
+      .eq("kind", kind)
+      .order("created_at", { ascending: false }),
+  ) as Row[];
+  return rows.map(toGrid);
+}
+
+export async function getSavedGrid() {
+  const ids = (must(await supabase.from("saves").select("post_id").order("created_at", { ascending: false })) as Row[]).map(
+    (r) => r.post_id,
+  );
+  if (!ids.length) return [];
+  const rows = must(await supabase.from("post_cards").select("id,kind,media,like_count,comment_count").in("id", ids)) as Row[];
+  return ids.map((id) => rows.find((r) => r.id === id)).filter(Boolean).map((r) => toGrid(r!));
+}
+
+export async function getExploreGrid() {
+  return (must(await supabase.rpc("explore")) as Row[]).map(toGrid);
+}
+
+export async function toggleLike(postId: string, like: boolean) {
+  const id = await myId();
+  if (like) must(await supabase.from("likes").upsert({ user_id: id, post_id: postId }, { ignoreDuplicates: true }));
+  else must(await supabase.from("likes").delete().eq("user_id", id).eq("post_id", postId));
+}
+
+export async function toggleSave(postId: string, save: boolean) {
+  const id = await myId();
+  if (save) must(await supabase.from("saves").upsert({ user_id: id, post_id: postId }, { ignoreDuplicates: true }));
+  else must(await supabase.from("saves").delete().eq("user_id", id).eq("post_id", postId));
+}
+
+export async function getComments(postId: string): Promise<CommentRow[]> {
+  const rows = must(
+    await supabase
+      .from("comments")
+      .select("id,body,created_at,profiles(username,avatar_url)")
+      .eq("post_id", postId)
+      .order("created_at"),
+  ) as Row[];
+  return rows.map((r) => ({
+    id: r.id,
+    body: r.body,
+    createdAt: r.created_at,
+    username: r.profiles?.username,
+    avatar: r.profiles?.avatar_url,
+  }));
+}
+
+export async function addComment(postId: string, body: string) {
+  const r = must(await supabase.from("comments").insert({ post_id: postId, body }).select("id,created_at").single()) as Row;
+  return { id: r.id as string, createdAt: r.created_at as string };
+}
+
+export async function createPost(input: { kind: "post" | "reel"; caption: string; location?: string; media: Uploaded[] }) {
+  const post = must(
+    await supabase
+      .from("posts")
+      .insert({ kind: input.kind, caption: input.caption.trim(), location: input.location?.trim() || null })
+      .select("id")
+      .single(),
+  ) as Row;
+  must(
+    await supabase.from("post_media").insert(
+      input.media.map((m, i) => ({
+        post_id: post.id,
+        url: m.url,
+        type: m.type,
+        width: m.width,
+        height: m.height,
+        alt: m.alt,
+        position: i,
+      })),
+    ),
+  );
+  return post.id as string;
+}
+
+/* ---------- Stories ---------- */
+
+export async function getStoryTray(): Promise<TrayItem[]> {
+  const rows = must(await supabase.rpc("story_tray")) as Row[];
+  return rows.map((r) => ({
+    userId: r.user_id,
+    username: r.username,
+    avatar: r.avatar,
+    isMe: r.is_me,
+    unseen: r.unseen,
+    hasSipsak: r.has_sipsak,
+  }));
+}
+
+export async function getStoryReels(): Promise<StoryReel[]> {
+  const tray = await getStoryTray();
+  if (!tray.length) return [];
+  const rows = must(
+    await supabase
+      .from("stories")
+      .select("id,kind,url,type,duration_ms,created_at,user_id")
+      .in("user_id", tray.map((t) => t.userId))
+      .order("created_at"),
+  ) as Row[];
+  return tray.map((t) => ({
+    userId: t.userId,
+    username: t.username,
+    avatar: t.avatar,
+    items: rows
+      .filter((r) => r.user_id === t.userId)
+      .map((r) => ({ id: r.id, kind: r.kind, url: r.url, type: r.type, durationMs: r.duration_ms, createdAt: r.created_at })),
+  }));
+}
+
+export async function createStory(input: { kind: "story" | "sipsak"; media: Uploaded }) {
+  const m = input.media;
+  if (input.kind === "sipsak" && m.type !== "image") throw new Error("Şipşak sadece fotoğraf olabilir.");
+  must(
+    await supabase.from("stories").insert({
+      kind: input.kind,
+      url: m.url,
+      type: m.type,
+      duration_ms: m.type === "video" ? Math.min(Math.max(m.durationMs ?? 15000, 1000), 60000) : 5000,
+    }),
+  );
+}
+
+export async function markStoriesSeen(ids: string[]) {
+  const id = await myId();
+  await supabase.from("story_views").upsert(
+    ids.map((story_id) => ({ story_id, user_id: id })),
+    { ignoreDuplicates: true },
+  );
+}
+
+/* ---------- People ---------- */
+
+export async function getProfile(username: string): Promise<ProfileData | null> {
+  const [r] = must(await supabase.rpc("profile_view", { u: username })) as Row[];
+  if (!r) return null;
+  return {
+    id: r.id,
+    username: r.username,
+    name: r.name,
+    bio: r.bio,
+    avatar: r.avatar,
+    postCount: r.post_count,
+    followerCount: r.follower_count,
+    followingCount: r.following_count,
+    isFollowing: r.is_following,
+    followsMe: r.follows_me,
+    hasStory: r.has_story,
+  };
+}
+
+const toUser = (r: Row): UserRow => ({
+  id: r.id,
+  username: r.username,
+  name: r.name,
+  avatar: r.avatar,
+  isFollowing: r.is_following ?? false,
+  note: r.note,
+});
+
+export async function searchUsers(term: string) {
+  return (must(await supabase.rpc("search_users", { term })) as Row[]).map(toUser);
+}
+
+export async function getSuggestions() {
+  return (must(await supabase.rpc("suggestions")) as Row[]).map(toUser);
+}
+
+export async function getFollowList(userId: string, which: "followers" | "following") {
+  return (must(await supabase.rpc("follow_list", { uid: userId, which })) as Row[]).map(toUser);
+}
+
+export async function toggleFollow(userId: string, follow: boolean) {
+  const id = await myId();
+  if (follow)
+    must(await supabase.from("follows").upsert({ follower_id: id, following_id: userId }, { ignoreDuplicates: true }));
+  else must(await supabase.from("follows").delete().eq("follower_id", id).eq("following_id", userId));
+}
+
+export async function getActivity(): Promise<ActivityRow[]> {
+  const rows = must(await supabase.rpc("activity")) as Row[];
+  return rows.map((r) => ({
+    kind: r.kind,
+    at: r.at,
+    username: r.username,
+    avatar: r.avatar,
+    postId: r.post_id,
+    body: r.body,
+    cover: r.cover,
+  }));
+}
+
+/* ---------- Messages ---------- */
+
+export async function getConversations(): Promise<ConversationRow[]> {
+  const rows = must(await supabase.rpc("inbox")) as Row[];
+  return rows.map((r) => ({
+    id: r.id,
+    otherId: r.other_id,
+    username: r.username,
+    name: r.name,
+    avatar: r.avatar,
+    lastBody: r.last_body,
+    lastAt: r.last_at,
+    lastFromMe: r.last_from_me,
+    unread: r.unread,
+  }));
+}
+
+export async function getUnreadCount() {
+  return (must(await supabase.rpc("unread_count")) as number) ?? 0;
+}
+
+export async function openConversation(userId: string) {
+  return must(await supabase.rpc("open_conversation", { other: userId })) as string;
+}
+
+export async function getConversationPeer(conversationId: string): Promise<Peer | null> {
+  const id = await myId();
+  const r = must(
+    await supabase
+      .from("conversation_members")
+      .select("user_id,profiles(id,username,name,avatar_url)")
+      .eq("conversation_id", conversationId)
+      .neq("user_id", id)
+      .maybeSingle(),
+  ) as Row | null;
+  const p = r?.profiles;
+  return p ? { id: p.id, username: p.username, name: p.name, avatar: p.avatar_url } : null;
+}
+
+const toMsg = (r: Row): MessageRow => ({ id: r.id, senderId: r.sender_id, body: r.body, createdAt: r.created_at });
+
+export async function getMessages(conversationId: string) {
+  const rows = must(
+    await supabase
+      .from("messages")
+      .select("id,sender_id,body,created_at")
+      .eq("conversation_id", conversationId)
+      .order("created_at")
+      .limit(500),
+  ) as Row[];
+  return rows.map(toMsg);
+}
+
+export async function sendMessage(conversationId: string, body: string) {
+  const r = must(
+    await supabase.from("messages").insert({ conversation_id: conversationId, body }).select("id,sender_id,body,created_at").single(),
+  ) as Row;
+  return toMsg(r);
+}
+
+export async function markRead(conversationId: string) {
+  const id = await myId();
+  await supabase
+    .from("conversation_members")
+    .update({ last_read_at: new Date().toISOString() })
+    .eq("conversation_id", conversationId)
+    .eq("user_id", id);
+}
+
+/** Live new messages for one conversation. Returns an unsubscribe function. */
+export function subscribeMessages(conversationId: string, onMessage: (m: MessageRow) => void) {
+  const channel = supabase
+    .channel(`sohbet:${conversationId}`)
+    .on(
+      "postgres_changes",
+      { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` },
+      (payload) => onMessage(toMsg(payload.new as Row)),
+    )
+    .subscribe();
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}
+
+/* ---------- Uploads ---------- */
+
+const MAX_BYTES = 50 * 1024 * 1024;
+
+/**
+ * Photos are redrawn on a canvas before upload: this resizes them and drops EXIF data
+ * (including GPS location) for privacy. Videos go up as they are.
+ */
+export async function uploadMedia(file: Blob, opts: { onProgress?: (p: number) => void } = {}): Promise<Uploaded> {
+  const id = await myId();
+  const isVideo = file.type.startsWith("video/");
+  let body: Blob = file;
+  let width: number | null = null;
+  let height: number | null = null;
+  let ext = "jpg";
+
+  if (isVideo) {
+    if (file.size > MAX_BYTES) throw new Error("Video 50 MB'tan büyük olamaz.");
+    ext = file.type === "video/quicktime" ? "mov" : file.type === "video/webm" ? "webm" : "mp4";
+  } else if (file.type.startsWith("image/")) {
+    const out = await reencodeImage(file);
+    body = out.blob;
+    width = out.width;
+    height = out.height;
+  } else {
+    throw new Error("Bu dosya türü desteklenmiyor. Fotoğraf ya da video seç.");
+  }
+
+  const path = `${id}/${crypto.randomUUID()}.${ext}`;
+  opts.onProgress?.(0.1);
+  const { error } = await supabase.storage.from(MEDIA_BUCKET).upload(path, body, {
+    contentType: isVideo ? file.type : "image/jpeg",
+    cacheControl: "31536000",
+    upsert: false,
+  });
+  if (error) throw new Error(friendlyError(error));
+  opts.onProgress?.(1);
+  const { data } = supabase.storage.from(MEDIA_BUCKET).getPublicUrl(path);
+  return { url: data.publicUrl, type: isVideo ? "video" : "image", width, height, alt: "" };
+}
+
+async function reencodeImage(file: Blob, max = 1440): Promise<{ blob: Blob; width: number; height: number }> {
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    throw new Error("Bu fotoğraf okunamadı. JPG ya da PNG dene.");
+  }
+  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+  const w = Math.round(bitmap.width * scale);
+  const h = Math.round(bitmap.height * scale);
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, w, h);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.85));
+  if (!blob) throw new Error("Fotoğraf hazırlanamadı. Tekrar dene.");
+  return { blob, width: w, height: h };
+}
+
+export function videoDuration(file: File): Promise<number | undefined> {
+  return new Promise((resolve) => {
+    const v = document.createElement("video");
+    v.preload = "metadata";
+    v.onloadedmetadata = () => {
+      resolve(Number.isFinite(v.duration) ? Math.round(v.duration * 1000) : undefined);
+      URL.revokeObjectURL(v.src);
+    };
+    v.onerror = () => resolve(undefined);
+    v.src = URL.createObjectURL(file);
+  });
+}
