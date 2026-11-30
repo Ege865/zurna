@@ -20,8 +20,8 @@ export const metadata: Metadata = {
   applicationName: "Looply",
   appleWebApp: { capable: true, title: "Looply", statusBarStyle: "default" },
   formatDetection: { telephone: false },
-  manifest: asset("/manifest.webmanifest"),
-  icons: { icon: asset("/icons/icon-192.png"), apple: asset("/icons/apple-touch-icon.png") },
+  manifest: asset("/manifest.webmanifest?v=looply-2"),
+  icons: { icon: asset("/icons/icon-192.png?v=2"), apple: asset("/icons/apple-touch-icon.png?v=2") },
 };
 
 export const viewport: Viewport = {

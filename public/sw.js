@@ -1,6 +1,6 @@
 // Looply service worker: installable PWA + offline fallback.
 // Paths are relative to the scope, so it works at user.github.io/<repo>/ as well as at a domain root.
-const CACHE = "looply-v3";
+const CACHE = "looply-v4";
 const BASE = new URL(self.registration.scope).pathname;
 const OFFLINE = `${BASE}offline.html`;
 
@@ -44,6 +44,6 @@ self.addEventListener("fetch", (event) => {
 
   // Pages: network first, offline page when there is no connection.
   if (req.mode === "navigate") {
-    event.respondWith(fetch(req).catch(() => caches.match(OFFLINE)));
+    event.respondWith(fetch(req, { cache: "no-cache" }).catch(() => caches.match(OFFLINE)));
   }
 });
