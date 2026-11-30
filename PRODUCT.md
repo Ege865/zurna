@@ -39,7 +39,8 @@ A Turkish-first social app built around the friend group (tayfa) rather than the
 - Private or public accounts: private ones are followed by request; non-approved users see no posts, reels or stories.
 - Day/night mode chosen only in Settings (default day), never from the system theme.
 - No server code: every rule must be enforced in Supabase RLS. Login is by email (looking up emails by username would expose them). No push notifications yet.
-- Undecided: moderation/reporting flow, push notifications.
+- Blocking, self-service account deletion, KVKK notice with required sign-up acknowledgement, sharing posts/reels into chats, hearts on messages.
+- Undecided: reporting/moderation flow, push notifications. KVKK notice needs real data-controller details and legal review.
 
 ## Brand Commitments
 

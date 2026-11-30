@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Bookmark, Camera, Clapperboard, Grid3x3, Lock, Menu } from "lucide-react";
+import { Ban, Bookmark, Camera, Clapperboard, Grid3x3, Lock, Menu, MoreHorizontal } from "lucide-react";
 import { useViewer } from "@/lib/auth";
 import { useLoad } from "@/lib/useLoad";
-import { getProfile, getSavedGrid, getUserGrid, openConversation, friendlyError } from "@/lib/api";
+import { blockUser, getProfile, getSavedGrid, getUserGrid, openConversation, friendlyError, unblockUser } from "@/lib/api";
 import { routes } from "@/lib/routes";
 import { count } from "@/lib/format";
 import { Avatar } from "@/components/Avatar";
@@ -14,6 +14,7 @@ import { FollowButton } from "@/components/FollowButton";
 import { PostGrid } from "@/components/PostGrid";
 import { TopBar } from "@/components/TopBar";
 import { ErrorState, Spinner } from "@/components/Gate";
+import { Sheet } from "@/components/Sheet";
 
 export default function ProfilePage() {
   const viewer = useViewer();
@@ -23,11 +24,14 @@ export default function ProfilePage() {
   const sekme = params.get("sekme");
   const [chatError, setChatError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [blockBusy, setBlockBusy] = useState(false);
 
   const profile = useLoad(() => getProfile(username), [username]);
   const p = profile.data;
   const isMe = p?.id === viewer.id;
-  const locked = !!p && p.isPrivate && !p.isFollowing && !isMe;
+  const blocked = !!p && p.blockedByMe;
+  const locked = !!p && !isMe && (blocked || (p.isPrivate && !p.isFollowing));
   const tab = sekme === "reels" ? "reels" : sekme === "kaydedilen" && isMe ? "saved" : "posts";
   const grid = useLoad(
     () =>
@@ -53,6 +57,23 @@ export default function ProfilePage() {
     }
   }
 
+  async function setBlocked(next: boolean) {
+    if (next && !confirm(`${p!.username} engellensin mi? Profilini, gönderilerini ve hikâyelerini göremez, sana mesaj atamaz. Takipleriniz kaldırılır. Engellendiği ona bildirilmez.`))
+      return;
+    setBlockBusy(true);
+    setChatError(null);
+    try {
+      if (next) await blockUser(p!.id);
+      else await unblockUser(p!.id);
+      setMenuOpen(false);
+      profile.reload();
+    } catch (e) {
+      setChatError(friendlyError(e));
+    } finally {
+      setBlockBusy(false);
+    }
+  }
+
   const tabs = [
     { id: "posts", href: routes.profile(p.username), label: "Gönderiler", icon: Grid3x3 },
     { id: "reels", href: routes.profile(p.username, "reels"), label: "Reels", icon: Clapperboard },
@@ -74,8 +95,33 @@ export default function ProfilePage() {
           <Link href={routes.settings} aria-label="Ayarlar ve hesap" className="grid size-11 place-items-center">
             <Menu size={26} strokeWidth={1.8} />
           </Link>
-        ) : undefined}
+        ) : (
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-label="Diğer seçenekler"
+            aria-haspopup="dialog"
+            className="grid size-11 place-items-center"
+          >
+            <MoreHorizontal size={26} strokeWidth={1.8} />
+          </button>
+        )}
       </TopBar>
+      <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={p.username}>
+        <div className="p-2">
+          <button
+            type="button"
+            onClick={() => setBlocked(!blocked)}
+            disabled={blockBusy}
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-lg font-semibold text-like hover:bg-elev-2 disabled:opacity-50"
+          >
+            <Ban size={18} /> {blocked ? "Engeli kaldır" : "Engelle"}
+          </button>
+          <button type="button" onClick={() => setMenuOpen(false)} className="h-12 w-full rounded-lg font-semibold hover:bg-elev-2">
+            Vazgeç
+          </button>
+        </div>
+      </Sheet>
 
       <section className="px-4 pt-4">
         <div className="flex items-center gap-6">
@@ -136,6 +182,15 @@ export default function ProfilePage() {
                 <Camera size={16} /> Şipşak çek
               </Link>
             </>
+          ) : blocked ? (
+            <button
+              type="button"
+              onClick={() => setBlocked(false)}
+              disabled={blockBusy}
+              className="h-9 flex-1 rounded-lg bg-elev font-semibold hover:bg-line disabled:opacity-60"
+            >
+              Engeli kaldır
+            </button>
           ) : (
             <>
               <FollowButton
@@ -170,11 +225,13 @@ export default function ProfilePage() {
       {locked ? (
         <section className="mt-5 flex flex-col items-center border-t border-line px-8 py-12 text-center">
           <span className="grid size-16 place-items-center rounded-full border-2 border-fg" aria-hidden>
-            <Lock size={28} strokeWidth={1.8} />
+            {blocked ? <Ban size={28} strokeWidth={1.8} /> : <Lock size={28} strokeWidth={1.8} />}
           </span>
-          <h2 className="mt-4 text-[17px] font-bold">Bu hesap gizli</h2>
+          <h2 className="mt-4 text-[17px] font-bold">{blocked ? "Bu hesabı engelledin" : "Bu hesap gizli"}</h2>
           <p className="mt-1 max-w-[30ch] text-muted">
-            {p.requested
+            {blocked
+              ? "Engeli kaldırana kadar birbirinizin gönderilerini göremez ve mesajlaşamazsınız."
+              : p.requested
               ? "Takip isteğin gönderildi. Onaylandığında fotoğraflarını, videolarını ve hikâyelerini görebilirsin."
               : "Fotoğraflarını, videolarını ve hikâyelerini görmek için takip et."}
           </p>

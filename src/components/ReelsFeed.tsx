@@ -7,7 +7,8 @@ import type { FeedPost } from "@/lib/types";
 import { toggleLike, toggleSave } from "@/lib/api";
 import { count } from "@/lib/format";
 import { Avatar } from "./Avatar";
-import { asset, routes } from "@/lib/routes";
+import { routes } from "@/lib/routes";
+import { SendSheet } from "./SendSheet";
 
 /** Full-height vertical snap feed; the reel in view plays, the rest pause. */
 export function ReelsFeed({ reels }: { reels: FeedPost[] }) {
@@ -29,6 +30,7 @@ function Reel({ reel, muted, onToggleMute }: { reel: FeedPost; muted: boolean; o
   const [liked, setLiked] = useState(reel.liked);
   const [likes, setLikes] = useState(reel.likeCount);
   const [saved, setSaved] = useState(reel.saved);
+  const [sending, setSending] = useState(false);
   const [, start] = useTransition();
   const src = reel.media[0]?.url;
 
@@ -115,12 +117,14 @@ function Reel({ reel, muted, onToggleMute }: { reel: FeedPost; muted: boolean; o
           </Link>
           <button
             type="button"
-            aria-label="Paylaş"
-            onClick={() => navigator.share?.({ url: `${location.origin}${asset(routes.post(reel.id))}` }).catch(() => {})}
+            aria-label="Arkadaşlarına gönder"
+            aria-haspopup="dialog"
+            onClick={() => setSending(true)}
             className="grid size-11 place-items-center"
           >
             <Send size={26} />
           </button>
+          <SendSheet postId={reel.id} open={sending} onClose={() => setSending(false)} />
           <button
             type="button"
             aria-pressed={saved}

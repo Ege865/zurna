@@ -16,7 +16,7 @@ Sunucu yok: telefon doğrudan Supabase ile konuşur. Kimin neyi görüp değişt
 
 ### 1. Supabase projesi
 1. supabase.com → **New project**. Bölge olarak **Frankfurt (eu-central-1)** seç (Türkiye'ye en yakın).
-2. Sol menü **SQL Editor** → **New query** → önce `supabase/schema.sql`, sonra `supabase/002_gizli_hesap_ve_gruplar.sql` dosyasının tamamını yapıştır → **Run** (her biri için ayrı ayrı, bu sırayla).
+2. Sol menü **SQL Editor** → **New query** → sırayla `supabase/schema.sql`, `supabase/002_gizli_hesap_ve_gruplar.sql` ve `supabase/003_engelleme_silme_paylasim.sql` dosyalarının her birini ayrı ayrı yapıştır → **Run**.
 3. **Authentication → Sign In / Providers → Email**: test aşamasında **Confirm email** kapalıysa kayıt anında giriş yapar. Açık kalırsa kullanıcılar e-postadaki bağlantıya dokunmalı (Supabase'in ücretsiz e-posta gönderimi saatte birkaç e-postayla sınırlı).
 4. **Authentication → URL Configuration**: *Site URL* olarak GitHub Pages adresini yaz (ör. `https://KULLANICI.github.io/zurna/`), *Redirect URLs*'e de aynısını ve `http://localhost:3000/` ekle.
 5. **Project Settings → API** (ya da üstteki **Connect**): *Project URL* ve *anon / publishable key* değerlerini al.
@@ -51,6 +51,9 @@ Depoda **Settings → Pages → Source: Deploy from a branch → gh-pages / (roo
 - Birebir ve **arkadaş grubu** sohbetleri, **anında** iletim (Supabase Realtime), okunmamış rozeti
 - Gizli / herkese açık hesap: gizli hesaplar takip isteğiyle takip edilir, onaylanmayanlar gönderi, reels ve hikâye göremez
 - Bildirimler ve takip istekleri, profil düzenleme, gece/gündüz modu (sadece Ayarlar'dan)
+- Gönderi ve reels'leri uygulama içinde arkadaşlara ve gruplara gönderme, mesajlara çift dokunarak kalp
+- Engelleme (profilin ••• menüsü), engellenen hesaplar listesi, Ayarlar'dan kalıcı hesap silme
+- KVKK aydınlatma metni (`/kvkk`), kayıtta zorunlu onay kutusu. Veri sorumlusu bilgileri `src/lib/legal.ts` içinde doldurulmalı
 
 Fotoğraflar yüklenmeden önce telefonda küçültülür ve konum (EXIF) bilgisi silinir. Dosya sınırı 50 MB.
 
@@ -60,6 +63,7 @@ Fotoğraflar yüklenmeden önce telefonda küçültülür ve konum (EXIF) bilgis
 |---|---|
 | `supabase/schema.sql` | Tablolar, güvenlik kuralları, ekranların okuma fonksiyonları, dosya deposu |
 | `supabase/002_gizli_hesap_ve_gruplar.sql` | Gizli hesap, takip istekleri, arkadaş grupları (schema.sql'den sonra çalıştırılır) |
+| `supabase/003_engelleme_silme_paylasim.sql` | Engelleme, hesap silme, mesajda gönderi paylaşma ve kalp (002'den sonra) |
 | `supabase/reset.sql` | Her şeyi silip baştan kurmak için (dikkat: veriler gider) |
 | `src/lib/api.ts` | Uygulamanın Supabase'e yaptığı bütün çağrılar |
 | `src/lib/routes.ts` | Sayfa adresleri (GitHub Pages yüzünden `/u?ad=elif.k` biçiminde) |

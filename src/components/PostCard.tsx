@@ -8,7 +8,8 @@ import { toggleLike, toggleSave } from "@/lib/api";
 import { count, timeAgo, timeAgoLong } from "@/lib/format";
 import { Avatar } from "./Avatar";
 import { MediaCarousel } from "./MediaCarousel";
-import { asset, routes } from "@/lib/routes";
+import { SendSheet } from "./SendSheet";
+import { routes } from "@/lib/routes";
 
 export function PostCard({ post, priority = false }: { post: FeedPost; priority?: boolean }) {
   const [liked, setLiked] = useState(post.liked);
@@ -17,7 +18,7 @@ export function PostCard({ post, priority = false }: { post: FeedPost; priority?
   const [bounce, setBounce] = useState(0);
   const [burst, setBurst] = useState(0);
   const [expanded, setExpanded] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [sending, setSending] = useState(false);
   const [, start] = useTransition();
   const lastTap = useRef(0);
 
@@ -54,17 +55,6 @@ export function PostCard({ post, priority = false }: { post: FeedPost; priority?
         setSaved(!next);
       }
     });
-  }
-
-  async function share() {
-    const url = `${location.origin}${asset(routes.post(post.id))}`;
-    if (navigator.share) {
-      navigator.share({ title: `${post.username} · Looply`, url }).catch(() => {});
-    } else {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
   }
 
   const long = post.caption.length > 120;
@@ -113,14 +103,16 @@ export function PostCard({ post, priority = false }: { post: FeedPost; priority?
         <Link href={routes.post(post.id)} aria-label="Yorum yap" className="grid size-11 place-items-center">
           <MessageCircle size={26} strokeWidth={1.9} className="-scale-x-100" />
         </Link>
-        <button type="button" onClick={share} aria-label="Paylaş" className="grid size-11 place-items-center">
+        <button
+          type="button"
+          onClick={() => setSending(true)}
+          aria-label="Arkadaşlarına gönder"
+          aria-haspopup="dialog"
+          className="grid size-11 place-items-center"
+        >
           <Send size={24} strokeWidth={1.9} />
         </button>
-        {copied && (
-          <span role="status" className="text-xs text-muted">
-            Bağlantı kopyalandı
-          </span>
-        )}
+        <SendSheet postId={post.id} open={sending} onClose={() => setSending(false)} />
         <button
           type="button"
           onClick={() => setSave(!saved)}

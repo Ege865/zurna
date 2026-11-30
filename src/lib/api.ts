@@ -10,7 +10,9 @@ import type {
   FeedPost,
   GridPost,
   MessageRow,
+  PostPreview,
   ProfileData,
+  ShareTarget,
   StoryReel,
   TrayItem,
   Uploaded,
@@ -279,6 +281,7 @@ export async function getProfile(username: string): Promise<ProfileData | null> 
     hasStory: r.has_story,
     isPrivate: !!r.is_private,
     requested: !!r.requested,
+    blockedByMe: !!r.blocked_by_me,
   };
 }
 
@@ -427,25 +430,117 @@ export async function openConversation(userId: string) {
   return must(await supabase.rpc("open_conversation", { other: userId })) as string;
 }
 
-const toMsg = (r: Row): MessageRow => ({ id: r.id, senderId: r.sender_id, body: r.body, createdAt: r.created_at });
+const MSG_COLS = "id,sender_id,body,created_at,post_id,liked_by";
+const toMsg = (r: Row): MessageRow => ({
+  id: r.id,
+  senderId: r.sender_id,
+  body: r.body,
+  createdAt: r.created_at,
+  postId: r.post_id ?? null,
+  likedBy: r.liked_by ?? [],
+});
 
 export async function getMessages(conversationId: string) {
   const rows = must(
-    await supabase
-      .from("messages")
-      .select("id,sender_id,body,created_at")
-      .eq("conversation_id", conversationId)
-      .order("created_at")
-      .limit(500),
+    await supabase.from("messages").select(MSG_COLS).eq("conversation_id", conversationId).order("created_at").limit(500),
   ) as Row[];
   return rows.map(toMsg);
 }
 
-export async function sendMessage(conversationId: string, body: string) {
+export async function sendMessage(conversationId: string, body: string, postId?: string) {
   const r = must(
-    await supabase.from("messages").insert({ conversation_id: conversationId, body }).select("id,sender_id,body,created_at").single(),
+    await supabase
+      .from("messages")
+      .insert({ conversation_id: conversationId, body, post_id: postId ?? null })
+      .select(MSG_COLS)
+      .single(),
   ) as Row;
   return toMsg(r);
+}
+
+export async function toggleMessageLike(messageId: string, liked: boolean) {
+  must(await supabase.rpc("toggle_message_like", { msg: messageId, liked }));
+}
+
+/** Small cards for posts shared in chat. Posts the viewer may not see are simply missing. */
+export async function getPostPreviews(ids: string[]): Promise<Record<string, PostPreview>> {
+  if (!ids.length) return {};
+  const rows = must(
+    await supabase.from("post_cards").select("id,kind,caption,username,avatar,media").in("id", ids),
+  ) as Row[];
+  return Object.fromEntries(
+    rows.map((r) => [
+      r.id,
+      { id: r.id, kind: r.kind, caption: r.caption, username: r.username, avatar: r.avatar, cover: r.media?.[0] ?? null },
+    ]),
+  );
+}
+
+/** Everyone you can send a post to: your chats (groups included) first, then people you follow. */
+export async function getShareTargets(viewerId: string): Promise<ShareTarget[]> {
+  const [convos, following] = await Promise.all([getConversations(), getFollowList(viewerId, "following")]);
+  const inChat = new Set(convos.filter((c) => !c.isGroup).map((c) => c.otherId));
+  return [
+    ...convos
+      .filter((c) => c.isGroup || c.otherId)
+      .map((c) => ({
+        key: `c:${c.id}`,
+        conversationId: c.id,
+        title: c.title,
+        subtitle: c.isGroup ? `${c.memberCount} kişilik grup` : c.username ?? "",
+        avatar: c.avatar,
+        username: c.username ?? c.title,
+        isGroup: c.isGroup,
+      })),
+    ...following
+      .filter((u) => !inChat.has(u.id))
+      .map((u) => ({ key: `u:${u.id}`, userId: u.id, title: u.name, subtitle: u.username, avatar: u.avatar, username: u.username, isGroup: false })),
+  ];
+}
+
+export async function sharePost(postId: string, targets: ShareTarget[], note: string) {
+  const text = note.trim().slice(0, 2000);
+  for (const t of targets) {
+    const conv = t.conversationId ?? (await openConversation(t.userId!));
+    await sendMessage(conv, "", postId);
+    if (text) await sendMessage(conv, text);
+  }
+}
+
+/* ---------- Blocking & account ---------- */
+
+export async function blockUser(userId: string) {
+  const id = await myId();
+  must(await supabase.from("blocks").upsert({ blocker_id: id, blocked_id: userId }, { ignoreDuplicates: true }));
+}
+
+export async function unblockUser(userId: string) {
+  const id = await myId();
+  must(await supabase.from("blocks").delete().eq("blocker_id", id).eq("blocked_id", userId));
+}
+
+export async function getBlockedUsers(): Promise<UserRow[]> {
+  const rows = must(await supabase.rpc("blocked_users")) as Row[];
+  return rows.map((r) => ({ ...toUser(r), isFollowing: false }));
+}
+
+/**
+ * Permanently deletes the signed-in account: first the user's uploaded files,
+ * then (in the database) the account and everything linked to it.
+ */
+export async function deleteMyAccount() {
+  const id = await myId();
+  const bucket = supabase.storage.from(MEDIA_BUCKET);
+  for (;;) {
+    const { data, error } = await bucket.list(id, { limit: 1000 });
+    if (error) throw new Error(friendlyError(error));
+    if (!data?.length) break;
+    const { error: rmError } = await bucket.remove(data.map((f) => `${id}/${f.name}`));
+    if (rmError) throw new Error(friendlyError(rmError));
+    if (data.length < 1000) break;
+  }
+  must(await supabase.rpc("delete_my_account"));
+  await supabase.auth.signOut();
 }
 
 export async function markRead(conversationId: string) {
@@ -458,13 +553,19 @@ export async function markRead(conversationId: string) {
 }
 
 /** Live new messages for one conversation. Returns an unsubscribe function. */
-export function subscribeMessages(conversationId: string, onMessage: (m: MessageRow) => void) {
+export function subscribeMessages(
+  conversationId: string,
+  onMessage: (m: MessageRow) => void,
+  onUpdate?: (m: MessageRow) => void,
+) {
+  const filter = `conversation_id=eq.${conversationId}`;
   const channel = supabase
     .channel(`sohbet:${conversationId}`)
-    .on(
-      "postgres_changes",
-      { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` },
-      (payload) => onMessage(toMsg(payload.new as Row)),
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter }, (payload) =>
+      onMessage(toMsg(payload.new as Row)),
+    )
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages", filter }, (payload) =>
+      onUpdate?.(toMsg(payload.new as Row)),
     )
     .subscribe();
   return () => {

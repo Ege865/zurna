@@ -43,6 +43,7 @@ async function signup(form: FormData): Promise<FormState> {
   if (!USERNAME.test(username))
     return { error: "Kullanıcı adı 3–24 karakter olmalı; sadece küçük harf, rakam, nokta ve alt çizgi.", fields };
   if (password.length < 8) return { error: "Şifre en az 8 karakter olmalı.", fields };
+  if (form.get("kvkk") !== "on") return { error: "Devam etmek için KVKK aydınlatma metnini okuduğunu onayla.", fields };
   try {
     if (!(await usernameAvailable(username))) return { error: "Bu kullanıcı adı alınmış. Başka bir tane dene.", fields };
   } catch (e) {
@@ -107,6 +108,17 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           {fields.map((f) => (
             <FloatingInput key={f.name} field={f} defaultValue={state?.fields?.[f.name]} invalid={!!state?.error} />
           ))}
+          {mode === "signup" && (
+            <label className="flex items-start gap-2.5 pt-2 text-left text-[13px] leading-snug">
+              <input type="checkbox" name="kvkk" required className="mt-0.5 size-[18px] shrink-0 accent-[var(--accent)]" />
+              <span>
+                <Link href={routes.kvkk} className="font-semibold text-accent-text underline">
+                  KVKK aydınlatma metnini
+                </Link>{" "}
+                okudum; kişisel verilerimin bu metinde anlatıldığı şekilde işleneceğini biliyorum.
+              </span>
+            </label>
+          )}
           <button
             type="submit"
             disabled={pending}
@@ -126,9 +138,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           )}
         </form>
         {mode === "signup" && (
-          <p className="mt-4 text-center text-xs text-muted">
-            Kaydolarak test sürümünün kullanım koşullarını kabul etmiş olursun.
-          </p>
+          <p className="mt-4 text-center text-xs text-muted">Looply şu an test sürümündedir.</p>
         )}
       </div>
       <p className="mt-3 py-5 text-center sm:rounded-sm sm:border sm:border-line">

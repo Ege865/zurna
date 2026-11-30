@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useAuth, useViewer } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
@@ -10,6 +12,7 @@ import { routes } from "@/lib/routes";
 import { TopBar } from "@/components/TopBar";
 import { EditProfileForm } from "@/components/EditProfileForm";
 import { SwitchRow } from "@/components/Switch";
+import { DeleteAccount } from "@/components/DeleteAccount";
 
 export default function SettingsPage() {
   const viewer = useViewer();
@@ -107,15 +110,28 @@ export default function SettingsPage() {
         <EditProfileForm viewer={viewer} />
       </section>
 
-      <div className="border-t border-line px-4 py-6">
+      <section aria-labelledby="hesap" className="border-t border-line py-2">
+        <h2 id="hesap" className="px-4 pt-2 pb-1 text-[13px] font-semibold text-muted">
+          Hesap ve gizlilik
+        </h2>
+        <Link href={routes.blocked} className="flex h-12 items-center justify-between px-4 text-[15px] hover:bg-elev-2">
+          Engellenen hesaplar <ChevronRight size={18} className="text-muted" aria-hidden />
+        </Link>
+        <Link href={routes.kvkk} className="flex h-12 items-center justify-between px-4 text-[15px] hover:bg-elev-2">
+          KVKK aydınlatma metni <ChevronRight size={18} className="text-muted" aria-hidden />
+        </Link>
+      </section>
+
+      <div className="space-y-2 border-t border-line px-4 py-6">
         <button
           type="button"
           onClick={logout}
-          className="h-11 w-full rounded-lg border border-line font-semibold text-like hover:bg-elev-2"
+          className="h-11 w-full rounded-lg border border-line font-semibold hover:bg-elev-2"
         >
           Çıkış yap
         </button>
-        <p className="mt-6 text-center text-xs text-muted">Looply · test sürümü</p>
+        <DeleteAccount username={viewer.username} />
+        <p className="pt-4 text-center text-xs text-muted">Looply · test sürümü</p>
       </div>
     </>
   );

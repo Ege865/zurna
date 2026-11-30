@@ -39,6 +39,7 @@ export type ProfileData = {
   hasStory: boolean;
   isPrivate: boolean;
   requested: boolean;
+  blockedByMe: boolean;
 };
 
 export type UserRow = {
@@ -75,7 +76,28 @@ export type Peer = { id: string; username: string; name: string; avatar: string 
 
 /** A chat: either 1:1 (peer) or a friend group. `members` excludes the viewer. */
 export type ConversationInfo = { id: string; isGroup: boolean; name: string | null; createdBy: string | null; members: Peer[] };
-export type MessageRow = { id: string; senderId: string; body: string; createdAt: string };
+export type MessageRow = {
+  id: string;
+  senderId: string;
+  body: string;
+  createdAt: string;
+  postId: string | null;
+  likedBy: string[];
+};
+
+export type PostPreview = { id: string; kind: string; caption: string; username: string; avatar: string | null; cover: Media | null };
+
+/** A place a post can be sent: an existing chat (1:1 or group) or a person you follow without a chat yet. */
+export type ShareTarget = {
+  key: string;
+  conversationId?: string;
+  userId?: string;
+  title: string;
+  subtitle: string;
+  avatar: string | null;
+  username: string;
+  isGroup: boolean;
+};
 
 export type ActivityRow = {
   kind: "like" | "comment" | "follow";

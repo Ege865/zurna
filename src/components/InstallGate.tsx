@@ -19,6 +19,8 @@ function readMode(): Mode {
     window.matchMedia("(display-mode: fullscreen)").matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true;
   if (standalone) return "app";
+  // The KVKK notice must be readable by anyone, installed or not.
+  if (/\/kvkk\/?$/.test(location.pathname)) return "app";
   const dev = process.env.NODE_ENV !== "production";
   if (dev && !location.search.includes("indir=1")) return "app";
   return "browser";

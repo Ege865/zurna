@@ -21,6 +21,8 @@ export const routes = {
   groupInfo: (id: string) => q("/mesajlar/grup", { id }),
   activity: "/bildirimler",
   settings: "/ayarlar",
+  blocked: "/ayarlar/engellenenler",
+  kvkk: "/kvkk",
   login: "/giris",
   signup: "/kayit",
 };

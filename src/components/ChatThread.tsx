@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronLeft, Info, SendHorizontal } from "lucide-react";
-import type { ConversationInfo, MessageRow, Peer } from "@/lib/types";
-import { getMessages, markRead, sendMessage, subscribeMessages } from "@/lib/api";
+import { ChevronLeft, Clapperboard, Heart, Info, SendHorizontal } from "lucide-react";
+import type { ConversationInfo, MessageRow, Peer, PostPreview } from "@/lib/types";
+import { getMessages, getPostPreviews, markRead, sendMessage, subscribeMessages, toggleMessageLike } from "@/lib/api";
 import { Avatar } from "./Avatar";
 import { GroupAvatar } from "./GroupAvatar";
 import { routes } from "@/lib/routes";
@@ -21,6 +21,48 @@ function merge(cur: Msg[], incoming: MessageRow[]) {
 
 const FORMER: Peer = { id: "", username: "eski.uye", name: "Eski üye", avatar: null };
 
+/** A post or reel shared into the chat. */
+function SharedPost({ preview, loading, postId }: { preview: PostPreview | null | undefined; loading: boolean; postId: string }) {
+  if (loading) return <div className="skeleton mb-1 h-[260px] w-[200px] rounded-2xl" aria-label="Gönderi yükleniyor" />;
+  if (!preview)
+    return (
+      <p className="mb-1 w-[200px] rounded-2xl border border-line px-3.5 py-3 text-[13px] text-muted">
+        Bu gönderi artık görüntülenemiyor.
+      </p>
+    );
+  const c = preview.cover;
+  return (
+    <Link
+      href={routes.post(postId)}
+      onClick={(e) => e.stopPropagation()}
+      className="mb-1 block w-[200px] overflow-hidden rounded-2xl border border-line bg-bg"
+      aria-label={`${preview.username} adlı kişinin ${preview.kind === "reel" ? "reels videosu" : "gönderisi"}`}
+    >
+      <span className="flex items-center gap-2 px-2.5 py-2">
+        <Avatar src={preview.avatar} username={preview.username} size={24} />
+        <span className="truncate text-[13px] font-semibold">{preview.username}</span>
+      </span>
+      <span className="relative block aspect-[4/5] bg-elev">
+        {c?.type === "video" ? (
+          <video src={`${c.url}#t=0.5`} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+        ) : c ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={c.url} alt={c.alt || "Paylaşılan gönderi"} loading="lazy" className="h-full w-full object-cover" />
+        ) : null}
+        {preview.kind === "reel" && (
+          <Clapperboard size={18} className="absolute top-2 right-2 text-white drop-shadow" aria-hidden />
+        )}
+      </span>
+      {preview.caption && (
+        <span className="line-clamp-2 px-2.5 py-2 text-[13px]">
+          <b className="mr-1">{preview.username}</b>
+          {preview.caption}
+        </span>
+      )}
+    </Link>
+  );
+}
+
 export function ChatThread({ info, viewerId, initial }: { info: ConversationInfo; viewerId: string; initial: MessageRow[] }) {
   const conversationId = info.id;
   const isGroup = info.isGroup;
@@ -30,15 +72,47 @@ export function ChatThread({ info, viewerId, initial }: { info: ConversationInfo
 
   const [msgs, setMsgs] = useState<Msg[]>(initial);
   const [text, setText] = useState("");
+  const [previews, setPreviews] = useState<Record<string, PostPreview | null>>({});
   const bottom = useRef<HTMLDivElement>(null);
+  const lastTap = useRef<{ id: string; at: number } | null>(null);
+
+  // Load cards for shared posts we have not fetched yet.
+  useEffect(() => {
+    const missing = [...new Set(msgs.map((m) => m.postId).filter((id): id is string => !!id && !(id in previews)))];
+    if (!missing.length) return;
+    getPostPreviews(missing)
+      .then((found) => setPreviews((p) => ({ ...p, ...Object.fromEntries(missing.map((id) => [id, found[id] ?? null])) })))
+      .catch(() => {});
+  }, [msgs, previews]);
+
+  function setLiked(m: Msg, liked: boolean) {
+    const next = liked ? [...new Set([...m.likedBy, viewerId])] : m.likedBy.filter((u) => u !== viewerId);
+    setMsgs((cur) => cur.map((x) => (x.id === m.id ? { ...x, likedBy: next } : x)));
+    toggleMessageLike(m.id, liked).catch(() =>
+      setMsgs((cur) => cur.map((x) => (x.id === m.id ? { ...x, likedBy: m.likedBy } : x))),
+    );
+  }
+
+  function onBubbleTap(m: Msg, now: number) {
+    if (m.pending || m.failed) return;
+
+    if (lastTap.current?.id === m.id && now - lastTap.current.at < 320) {
+      setLiked(m, !m.likedBy.includes(viewerId));
+      lastTap.current = null;
+    } else lastTap.current = { id: m.id, at: now };
+  }
 
   useEffect(() => {
     // Live: new messages arrive over Supabase Realtime. On reconnect / tab return, refetch to fill gaps.
     markRead(conversationId).catch(() => {});
-    const unsubscribe = subscribeMessages(conversationId, (m) => {
-      setMsgs((cur) => merge(cur, [m]));
-      if (m.senderId !== viewerId && document.visibilityState === "visible") markRead(conversationId).catch(() => {});
-    });
+    const unsubscribe = subscribeMessages(
+      conversationId,
+      (m) => {
+        setMsgs((cur) => merge(cur, [m]));
+        if (m.senderId !== viewerId && document.visibilityState === "visible") markRead(conversationId).catch(() => {});
+      },
+      (m) => setMsgs((cur) => cur.map((x) => (x.id === m.id ? { ...x, likedBy: m.likedBy } : x))),
+    );
     const refill = () => {
       if (document.visibilityState !== "visible") return;
       getMessages(conversationId)
@@ -61,7 +135,15 @@ export function ChatThread({ info, viewerId, initial }: { info: ConversationInfo
 
   async function send(body: string, retryId?: string) {
     const tempId = retryId ?? `tmp-${crypto.randomUUID()}`;
-    const optimistic: Msg = { id: tempId, senderId: viewerId, body, createdAt: new Date().toISOString(), pending: true };
+    const optimistic: Msg = {
+      id: tempId,
+      senderId: viewerId,
+      body,
+      createdAt: new Date().toISOString(),
+      postId: null,
+      likedBy: [],
+      pending: true,
+    };
     setMsgs((cur) => (retryId ? cur.map((m) => (m.id === retryId ? optimistic : m)) : [...cur, optimistic]));
     try {
       const message = await sendMessage(conversationId, body);
@@ -148,17 +230,37 @@ export function ChatThread({ info, viewerId, initial }: { info: ConversationInfo
                       {!nextSame && <Avatar src={sender.avatar} username={sender.username} size={28} />}
                     </span>
                   )}
-                  <p
-                    className={`max-w-[75%] px-3.5 py-2 text-[15px] leading-snug break-words whitespace-pre-wrap ${
-                      mine ? "bg-accent text-white" : "bg-elev"
-                    } ${m.pending ? "opacity-60" : ""} rounded-[20px] ${
-                      mine
-                        ? (nextSame ? "rounded-br-md" : "") + (prevSame ? " rounded-tr-md" : "")
-                        : (nextSame ? "rounded-bl-md" : "") + (prevSame ? " rounded-tl-md" : "")
-                    }`}
-                  >
-                    {m.body}
-                  </p>
+                  <div className={`flex max-w-[75%] flex-col ${mine ? "items-end" : "items-start"}`} onClick={(e) => onBubbleTap(m, e.timeStamp)}>
+                    {m.postId && <SharedPost preview={previews[m.postId]} loading={!(m.postId in previews)} postId={m.postId} />}
+                    {m.body && (
+                      <p
+                        className={`px-3.5 py-2 text-[15px] leading-snug break-words whitespace-pre-wrap select-text ${
+                          mine ? "bg-accent text-white" : "bg-elev"
+                        } ${m.pending ? "opacity-60" : ""} rounded-[20px] ${
+                          mine
+                            ? (nextSame ? "rounded-br-md" : "") + (prevSame ? " rounded-tr-md" : "")
+                            : (nextSame ? "rounded-bl-md" : "") + (prevSame ? " rounded-tl-md" : "")
+                        }`}
+                      >
+                        {m.body}
+                      </p>
+                    )}
+                    {m.likedBy.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setLiked(m, !m.likedBy.includes(viewerId));
+                        }}
+                        aria-pressed={m.likedBy.includes(viewerId)}
+                        aria-label={`${m.likedBy.length} kişi beğendi. ${m.likedBy.includes(viewerId) ? "Beğenini geri al" : "Sen de beğen"}`}
+                        className="tabular -mt-1.5 flex h-6 items-center gap-0.5 rounded-full border-2 border-bg bg-elev px-1.5 text-[12px] font-semibold"
+                      >
+                        <Heart size={13} className="text-like" fill="currentColor" aria-hidden />
+                        {m.likedBy.length > 1 && m.likedBy.length}
+                      </button>
+                    )}
+                  </div>
                 </div>
                 {m.failed && (
                   <p className="mt-1 text-right text-xs text-like">
