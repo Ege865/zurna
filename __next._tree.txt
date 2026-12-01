@@ -1,0 +1,6 @@
+:HL["/zurna/_next/static/chunks/38q7-6353ib9k.css","style"]
+:HL["/zurna/_next/static/media/692307cae577c8f5-s.p.0csntrk3cne6j.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/zurna/_next/static/media/953470e17626ea64-s.p.43p9crwv-vof6.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+2:[["children",{"s":"__PAGE__","h":160}]]
+1:[["children",{"s":"(app)","h":100,"c":"$Q2"}]]
+0:{"b":"f6qnTE5JCM5bAGmzi-m9a","t":{"t":{"s":"","h":88,"c":"$Q1"}}}

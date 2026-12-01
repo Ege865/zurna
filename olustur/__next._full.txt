@@ -1,0 +1,42 @@
+1:"$Sreact.fragment"
+2:"/zurna/_next/static/chunks/2k0v5ngxuqbvw.js"
+3:"/zurna/_next/static/chunks/3-a4f8isxca5u.js"
+4:I[38124,["$2","$3"],"InstallGate"]
+5:I[72299,["$2","$3"],"AuthProvider"]
+6:I[39756,["$2","$3"],"default"]
+7:I[37457,["$2","$3"],"default"]
+8:"/zurna/_next/static/chunks/3zt_16xndew4w.js"
+9:I[22016,["$2","$3","$8"],""]
+a:I[74614,["$2","$3"],"ServiceWorker"]
+c:"LoadingBoundaryProvider"
+d:I[39756,["$2","$3"],"$c"]
+e:"ClientSegmentRoot"
+f:I[92825,["$2","$3"],"$e"]
+10:"/zurna/_next/static/chunks/3y_cluqh97p33.js"
+11:I[43288,["$2","$3","$10"],"default"]
+16:I[47257,["$2","$3"],"ClientPageRoot"]
+17:"/zurna/_next/static/chunks/1oq2sp8t2jpbf.js"
+18:I[78601,["$2","$3","$10","$17"],"default"]
+1b:I[97367,["$2","$3"],"OutletBoundary"]
+1c:"$Sreact.suspense"
+1e:"ViewportBoundary"
+1f:I[97367,["$2","$3"],"$1e"]
+21:"MetadataBoundary"
+22:I[97367,["$2","$3"],"$21"]
+24:I[68027,["$2","$3"],"default",1]
+:HL["/zurna/_next/static/chunks/38q7-6353ib9k.css","style"]
+:HL["/zurna/_next/static/media/692307cae577c8f5-s.p.0csntrk3cne6j.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/zurna/_next/static/media/953470e17626ea64-s.p.43p9crwv-vof6.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+14:X
+15:[["children",{"s":"__PAGE__","h":512,"d":{"r":["$","$1","c",{"children":[["$","$L16",null,{"Component":"$18","serverProvidedParams":{"searchParams":{},"params":"$b:0:1:d:r:props:children:props:children:1:props:serverProvidedParams:params","promises":["$@19","$@1a"]}}],[["$","script","script-0",{"src":"/zurna/_next/static/chunks/1oq2sp8t2jpbf.js","async":true,"nonce":"$undefined"}]],["$","$L1b",null,{"children":["$","$1c",null,{"name":"Next.MetadataOutlet","children":"$@1d"}]}]]}],"p":false,"v":null}}]]
+13:[["children",{"s":"olustur","h":512,"d":{"r":["$","$1","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L7",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}],"p":false,"v":"$14"},"c":"$Q15"}]]
+b:[["children",{"s":"(full)","h":516,"d":{"r":["$","$Ld",null,{"loading":[["$","div","l",{"aria-busy":"true","aria-label":"Yükleniyor","className":"grid min-h-dvh place-items-center","children":["$","span",null,{"className":"size-7 animate-spin rounded-full border-2 border-line border-t-[var(--ring-b)]"}]}],[],null],"children":["$","$1","c",{"children":[[["$","script","script-0",{"src":"/zurna/_next/static/chunks/3y_cluqh97p33.js","async":true,"nonce":"$undefined"}]],["$","$Lf",null,{"Component":"$11","slots":{"children":["$","$L6",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L7",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","main",null,{"className":"grid min-h-dvh place-items-center px-6 text-center","children":["$","div",null,{"children":[["$","h1",null,{"className":"text-2xl font-bold","children":"Bu sayfa bulunamadı"}],["$","p",null,{"className":"mx-auto mt-2 max-w-[34ch] text-muted","children":"Bağlantı bozuk olabilir ya da içerik kaldırılmış olabilir."}],["$","$L9",null,{"href":"/","className":"mt-5 inline-block font-semibold text-accent-text","children":"Ana sayfaya dön"}]]}]}],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]},"serverProvidedParams":{"params":{},"promises":["$@12"]}}]]}]}],"p":false,"v":null},"c":"$Q13"}]]
+0:{"P":null,"c":["","olustur",""],"q":"","i":false,"t":{"t":{"s":"","h":536,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/zurna/_next/static/chunks/38q7-6353ib9k.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/zurna/_next/static/chunks/2k0v5ngxuqbvw.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/zurna/_next/static/chunks/3-a4f8isxca5u.js","async":true,"nonce":"$undefined"}]],["$","html",null,{"lang":"tr","className":"AzMhBa_variable h-full antialiased","suppressHydrationWarning":true,"children":[["$","head",null,{"children":["$","script",null,{"dangerouslySetInnerHTML":{"__html":"try{var t=localStorage.getItem(\"looply-tema\");if(t===\"dark\"){document.documentElement.dataset.theme=\"dark\";document.querySelector('meta[name=\"theme-color\"]')?.setAttribute(\"content\",\"#000000\")}}catch(e){}"}}]}],["$","body",null,{"className":"min-h-full","children":[["$","$L4",null,{"children":["$","$L5",null,{"children":["$","$L6",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L7",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","main",null,{"className":"grid min-h-dvh place-items-center px-6 text-center","children":["$","div",null,{"children":[["$","h1",null,{"className":"text-2xl font-bold","children":"Bu sayfa bulunamadı"}],["$","p",null,{"className":"mx-auto mt-2 max-w-[34ch] text-muted","children":"Bağlantı bozuk olabilir ya da içerik kaldırılmış olabilir."}],["$","$L9",null,{"href":"/","className":"mt-5 inline-block font-semibold text-accent-text","children":"Ana sayfaya dön"}]]}]}],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]}]}],["$","$La",null,{}]]}]]}]]}],"p":false,"v":null},"c":"$Qb"},"h":{"r":["$","$1","h",{"children":[null,["$","$L1f",null,{"children":"$L20"}],["$","$L22",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1c",null,{"name":"Next.Metadata","children":"$L23"}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":false,"v":null}},"m":"$undefined","G":["$24",[["$","link","0",{"rel":"stylesheet","href":"/zurna/_next/static/chunks/38q7-6353ib9k.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]]],"S":true,"r":"$undefined","s":"$undefined","a":"$undefined","l":"$undefined","p":"$undefined","d":"$undefined","b":"f6qnTE5JCM5bAGmzi-m9a"}
+14:C
+12:"$b:0:1:d:r:props:children:props:children:1:props:serverProvidedParams:params"
+19:{}
+1a:"$b:0:1:d:r:props:children:props:children:1:props:serverProvidedParams:params"
+20:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, viewport-fit=cover"}],["$","meta","2",{"name":"theme-color","content":"#ffffff"}]]
+25:I[27201,["$2","$3"],"IconMark"]
+1d:null
+23:[["$","title","0",{"children":"Looply"}],["$","meta","1",{"name":"description","content":"Arkadaşlarınla anı paylaş: gönderi, hikâye, reels, şipşak ve mesajlar."}],["$","meta","2",{"name":"application-name","content":"Looply"}],["$","link","3",{"rel":"manifest","href":"/zurna/manifest.webmanifest","crossOrigin":"$undefined"}],["$","meta","4",{"name":"format-detection","content":"telephone=no"}],["$","meta","5",{"name":"mobile-web-app-capable","content":"yes"}],["$","meta","6",{"name":"apple-mobile-web-app-title","content":"Looply"}],["$","meta","7",{"name":"apple-mobile-web-app-status-bar-style","content":"default"}],["$","link","8",{"rel":"icon","href":"/zurna/icons/icon-192.png?v=2"}],["$","link","9",{"rel":"apple-touch-icon","href":"/zurna/icons/apple-touch-icon.png?v=2"}],["$","$L25","10",{}]]
