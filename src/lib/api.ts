@@ -112,11 +112,23 @@ export async function getFeed() {
   return (must(await supabase.rpc("feed")) as Row[]).map(toPost);
 }
 
+/**
+ * Reels feed: the last 3 days' reels first (newest on top), then everything else
+ * in a fresh random order on every open, so the feed feels different each time.
+ */
 export async function getReels() {
   const rows = must(
-    await supabase.from("post_cards").select("*").eq("kind", "reel").order("created_at", { ascending: false }).limit(30),
+    await supabase.from("post_cards").select("*").eq("kind", "reel").order("created_at", { ascending: false }).limit(200),
   ) as Row[];
-  return rows.map(toPost);
+  const posts = rows.map(toPost);
+  const cutoff = Date.now() - 3 * 864e5;
+  const fresh = posts.filter((p) => new Date(p.createdAt).getTime() > cutoff && p.username !== "looply.ornek");
+  const rest = posts.filter((p) => !fresh.includes(p));
+  for (let i = rest.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [rest[i], rest[j]] = [rest[j], rest[i]];
+  }
+  return [...fresh, ...rest];
 }
 
 export async function getPost(id: string) {
