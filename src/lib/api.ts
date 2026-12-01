@@ -430,13 +430,14 @@ export async function openConversation(userId: string) {
   return must(await supabase.rpc("open_conversation", { other: userId })) as string;
 }
 
-const MSG_COLS = "id,sender_id,body,created_at,post_id,liked_by";
+const MSG_COLS = "id,sender_id,body,created_at,post_id,liked_by,image_path";
 const toMsg = (r: Row): MessageRow => ({
   id: r.id,
   senderId: r.sender_id,
   body: r.body,
   createdAt: r.created_at,
   postId: r.post_id ?? null,
+  imagePath: r.image_path ?? null,
   likedBy: r.liked_by ?? [],
 });
 
@@ -447,11 +448,15 @@ export async function getMessages(conversationId: string) {
   return rows.map(toMsg);
 }
 
-export async function sendMessage(conversationId: string, body: string, postId?: string) {
+export async function sendMessage(
+  conversationId: string,
+  body: string,
+  extra: { postId?: string; imagePath?: string } = {},
+) {
   const r = must(
     await supabase
       .from("messages")
-      .insert({ conversation_id: conversationId, body, post_id: postId ?? null })
+      .insert({ conversation_id: conversationId, body, post_id: extra.postId ?? null, image_path: extra.imagePath ?? null })
       .select(MSG_COLS)
       .single(),
   ) as Row;
@@ -460,6 +465,25 @@ export async function sendMessage(conversationId: string, body: string, postId?:
 
 export async function toggleMessageLike(messageId: string, liked: boolean) {
   must(await supabase.rpc("toggle_message_like", { msg: messageId, liked }));
+}
+
+const CHAT_BUCKET = "sohbet";
+
+/** Uploads a photo into the conversation's private folder; only members can read it. Returns the storage path. */
+export async function uploadChatPhoto(conversationId: string, file: Blob) {
+  const { blob } = await reencodeImage(file);
+  const path = `${conversationId}/${crypto.randomUUID()}.jpg`;
+  const { error } = await supabase.storage.from(CHAT_BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false });
+  if (error) throw new Error(friendlyError(error));
+  return path;
+}
+
+/** Short-lived links (1 hour) for private chat photos. */
+export async function signChatPhotos(paths: string[]): Promise<Record<string, string>> {
+  if (!paths.length) return {};
+  const { data, error } = await supabase.storage.from(CHAT_BUCKET).createSignedUrls(paths, 3600);
+  if (error) throw new Error(friendlyError(error));
+  return Object.fromEntries((data ?? []).filter((d) => d.signedUrl && d.path).map((d) => [d.path!, d.signedUrl as string]));
 }
 
 /** Small cards for posts shared in chat. Posts the viewer may not see are simply missing. */
@@ -502,7 +526,7 @@ export async function sharePost(postId: string, targets: ShareTarget[], note: st
   const text = note.trim().slice(0, 2000);
   for (const t of targets) {
     const conv = t.conversationId ?? (await openConversation(t.userId!));
-    await sendMessage(conv, "", postId);
+    await sendMessage(conv, "", { postId });
     if (text) await sendMessage(conv, text);
   }
 }

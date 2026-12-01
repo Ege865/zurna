@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth, useViewer } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { friendlyError, setPrivate } from "@/lib/api";
 import { getTheme, setTheme, type Theme } from "@/lib/theme";
+import { disablePush, enablePush, getPushState, type PushState } from "@/lib/push";
 import { routes } from "@/lib/routes";
 import { TopBar } from "@/components/TopBar";
 import { EditProfileForm } from "@/components/EditProfileForm";
@@ -22,6 +23,25 @@ export default function SettingsPage() {
   const [savingPrivacy, setSavingPrivacy] = useState(false);
   const [privacyError, setPrivacyError] = useState<string | null>(null);
   const [theme, setThemeState] = useState<Theme>(getTheme);
+  const [push, setPush] = useState<PushState | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushError, setPushError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getPushState().then(setPush).catch(() => setPush("unsupported"));
+  }, []);
+
+  async function changePush(next: boolean) {
+    setPushBusy(true);
+    setPushError(null);
+    try {
+      setPush(next ? await enablePush() : await disablePush());
+    } catch (e) {
+      setPushError((e as Error).message || "Bildirim ayarı değiştirilemedi.");
+    } finally {
+      setPushBusy(false);
+    }
+  }
 
   async function changePrivacy(next: boolean) {
     if (!next && !confirm("Hesabını herkese açık yaparsan bekleyen bütün takip istekleri onaylanır ve herkes gönderilerini görebilir.")) return;
@@ -71,6 +91,36 @@ export default function SettingsPage() {
         {privacyError && (
           <p role="alert" className="px-4 pb-2 text-[13px] text-like">
             {privacyError}
+          </p>
+        )}
+      </section>
+
+      <section aria-labelledby="bildirim" className="border-b border-line py-2">
+        <h2 id="bildirim" className="px-4 pt-2 text-[13px] font-semibold text-muted">
+          Bildirimler
+        </h2>
+        {push === "needs-install" ? (
+          <p className="px-4 py-3 text-[14px] text-muted">
+            iPhone&apos;da bildirim almak için Looply&apos;yi ana ekrana ekleyip oradan açman gerekir.
+          </p>
+        ) : push === "unsupported" ? (
+          <p className="px-4 py-3 text-[14px] text-muted">Bu cihaz ya da tarayıcı bildirimleri desteklemiyor.</p>
+        ) : (
+          <SwitchRow
+            label="Mesaj bildirimleri"
+            description={
+              push === "denied"
+                ? "Bildirimlere izin verilmemiş. Telefonunun Ayarlar → Bildirimler bölümünden Looply'ye izin ver."
+                : "Biri sana ya da grubuna mesaj attığında bu cihaza bildirim gelir."
+            }
+            checked={push === "on"}
+            disabled={pushBusy || push === null || push === "denied"}
+            onChange={changePush}
+          />
+        )}
+        {pushError && (
+          <p role="alert" className="px-4 pb-2 text-[13px] text-like">
+            {pushError}
           </p>
         )}
       </section>

@@ -2,14 +2,24 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronLeft, Clapperboard, Heart, Info, SendHorizontal } from "lucide-react";
+import { ChevronLeft, Clapperboard, Heart, ImagePlus, Info, SendHorizontal, X } from "lucide-react";
 import type { ConversationInfo, MessageRow, Peer, PostPreview } from "@/lib/types";
-import { getMessages, getPostPreviews, markRead, sendMessage, subscribeMessages, toggleMessageLike } from "@/lib/api";
+import {
+  friendlyError,
+  getMessages,
+  getPostPreviews,
+  markRead,
+  sendMessage,
+  signChatPhotos,
+  subscribeMessages,
+  toggleMessageLike,
+  uploadChatPhoto,
+} from "@/lib/api";
 import { Avatar } from "./Avatar";
 import { GroupAvatar } from "./GroupAvatar";
 import { routes } from "@/lib/routes";
 
-type Msg = MessageRow & { pending?: boolean; failed?: boolean };
+type Msg = MessageRow & { pending?: boolean; failed?: boolean; localUrl?: string; file?: File };
 
 /** Merge without duplicates, keep time order. */
 function merge(cur: Msg[], incoming: MessageRow[]) {
@@ -73,6 +83,47 @@ export function ChatThread({ info, viewerId, initial }: { info: ConversationInfo
   const [msgs, setMsgs] = useState<Msg[]>(initial);
   const [text, setText] = useState("");
   const [previews, setPreviews] = useState<Record<string, PostPreview | null>>({});
+  const [photos, setPhotos] = useState<Record<string, string>>({});
+  const [viewing, setViewing] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  // Private chat photos need short-lived signed links.
+  useEffect(() => {
+    const missing = [...new Set(msgs.map((m) => m.imagePath).filter((p): p is string => !!p && !(p in photos)))];
+    if (!missing.length) return;
+    signChatPhotos(missing)
+      .then((links) => setPhotos((cur) => ({ ...cur, ...Object.fromEntries(missing.map((p) => [p, links[p] ?? ""])) })))
+      .catch(() => {});
+  }, [msgs, photos]);
+
+  async function sendPhoto(file: File, retryId?: string) {
+    setPhotoError(null);
+    const tempId = retryId ?? `tmp-${crypto.randomUUID()}`;
+    const localUrl = URL.createObjectURL(file);
+    const optimistic: Msg = {
+      id: tempId,
+      senderId: viewerId,
+      body: "",
+      createdAt: new Date().toISOString(),
+      postId: null,
+      imagePath: null,
+      likedBy: [],
+      pending: true,
+      localUrl,
+      file,
+    };
+    setMsgs((cur) => (retryId ? cur.map((m) => (m.id === retryId ? optimistic : m)) : [...cur, optimistic]));
+    try {
+      const path = await uploadChatPhoto(conversationId, file);
+      const message = await sendMessage(conversationId, "", { imagePath: path });
+      setPhotos((cur) => ({ ...cur, [path]: localUrl }));
+      setMsgs((cur) => merge(cur.filter((m) => m.id !== tempId), [message]));
+    } catch (e) {
+      setPhotoError(friendlyError(e));
+      setMsgs((cur) => cur.map((m) => (m.id === tempId ? { ...m, pending: false, failed: true } : m)));
+    }
+  }
   const bottom = useRef<HTMLDivElement>(null);
   const lastTap = useRef<{ id: string; at: number } | null>(null);
 
@@ -141,6 +192,7 @@ export function ChatThread({ info, viewerId, initial }: { info: ConversationInfo
       body,
       createdAt: new Date().toISOString(),
       postId: null,
+      imagePath: null,
       likedBy: [],
       pending: true,
     };
@@ -231,6 +283,30 @@ export function ChatThread({ info, viewerId, initial }: { info: ConversationInfo
                     </span>
                   )}
                   <div className={`flex max-w-[75%] flex-col ${mine ? "items-end" : "items-start"}`} onClick={(e) => onBubbleTap(m, e.timeStamp)}>
+                    {(m.imagePath || m.localUrl) && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const src = m.localUrl ?? photos[m.imagePath!];
+                          if (src && !m.pending) setViewing(src);
+                        }}
+                        onDoubleClick={(e) => e.stopPropagation()}
+                        aria-label="Fotoğrafı büyüt"
+                        className={`mb-1 block overflow-hidden rounded-[18px] bg-elev ${m.pending ? "opacity-60" : ""}`}
+                      >
+                        {m.localUrl ?? photos[m.imagePath!] ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={m.localUrl ?? photos[m.imagePath!]}
+                            alt="Sohbette gönderilen fotoğraf"
+                            className="max-h-[320px] w-[220px] object-cover"
+                          />
+                        ) : (
+                          <span className="skeleton block h-[280px] w-[220px]" aria-label="Fotoğraf yükleniyor" />
+                        )}
+                      </button>
+                    )}
                     {m.postId && <SharedPost preview={previews[m.postId]} loading={!(m.postId in previews)} postId={m.postId} />}
                     {m.body && (
                       <p
@@ -265,7 +341,11 @@ export function ChatThread({ info, viewerId, initial }: { info: ConversationInfo
                 {m.failed && (
                   <p className="mt-1 text-right text-xs text-like">
                     Gönderilemedi.{" "}
-                    <button type="button" className="font-semibold underline" onClick={() => send(m.body, m.id)}>
+                    <button
+                      type="button"
+                      className="font-semibold underline"
+                      onClick={() => (m.file ? sendPhoto(m.file, m.id) : send(m.body, m.id))}
+                    >
                       Tekrar dene
                     </button>
                   </p>
@@ -277,8 +357,49 @@ export function ChatThread({ info, viewerId, initial }: { info: ConversationInfo
         <div ref={bottom} />
       </div>
 
+      {viewing && (
+        <div role="dialog" aria-modal="true" aria-label="Fotoğraf" className="fixed inset-0 z-[70] grid place-items-center bg-black/90">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={viewing} alt="Sohbette gönderilen fotoğraf" className="max-h-full max-w-full object-contain" />
+          <button
+            type="button"
+            onClick={() => setViewing(null)}
+            aria-label="Kapat"
+            className="safe-top absolute top-3 right-3 grid size-11 place-items-center rounded-full bg-white/15 text-white"
+          >
+            <X size={26} />
+          </button>
+        </div>
+      )}
+
       <form onSubmit={submit} className="safe-bottom border-t border-line bg-bg px-3 py-2">
-        <div className="pill-field flex items-center gap-2 rounded-full border border-line pr-1 pl-4">
+        {photoError && (
+          <p role="alert" className="pb-2 text-center text-[13px] text-like">
+            {photoError}
+          </p>
+        )}
+        <div className="pill-field flex items-center gap-1 rounded-full border border-line pr-1 pl-1">
+          <button
+            type="button"
+            onClick={() => fileInput.current?.click()}
+            aria-label="Fotoğraf gönder"
+            className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-white"
+          >
+            <ImagePlus size={18} />
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) sendPhoto(f);
+            }}
+          />
           <label htmlFor="mesaj" className="sr-only">
             Mesaj yaz
           </label>
@@ -290,7 +411,7 @@ export function ChatThread({ info, viewerId, initial }: { info: ConversationInfo
             placeholder={isGroup ? "Gruba mesaj yaz…" : "Mesaj yaz…"}
             autoComplete="off"
             enterKeyHint="send"
-            className="h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted"
+            className="ml-1 h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted"
           />
           <button
             type="submit"

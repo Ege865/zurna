@@ -1,6 +1,6 @@
 // Looply service worker: installable PWA + offline fallback.
 // Paths are relative to the scope, so it works at user.github.io/<repo>/ as well as at a domain root.
-const CACHE = "looply-v4";
+const CACHE = "looply-v5";
 const BASE = new URL(self.registration.scope).pathname;
 const OFFLINE = `${BASE}offline.html`;
 
@@ -19,6 +19,43 @@ self.addEventListener("activate", (event) => {
       .keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
+  );
+});
+
+// Message notifications (sent by the "push-mesaj" Supabase function).
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { title: "Looply", body: event.data ? event.data.text() : "Yeni mesajın var" };
+  }
+  const url = new URL(data.url || "mesajlar/", self.registration.scope).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      // Don't ring while the user is already looking at that chat.
+      if (list.some((c) => c.visibilityState === "visible" && c.url === url)) return;
+      return self.registration.showNotification(data.title || "Looply", {
+        body: data.body || "Yeni mesajın var",
+        icon: `${BASE}icons/icon-192.png?v=2`,
+        badge: `${BASE}icons/icon-192.png?v=2`,
+        tag: data.tag,
+        renotify: true,
+        data: { url },
+      });
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = event.notification.data?.url || self.registration.scope;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => c.url.startsWith(self.registration.scope));
+      if (open) return open.focus().then((c) => c.navigate(url));
+      return self.clients.openWindow(url);
+    }),
   );
 });
 

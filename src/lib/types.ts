@@ -82,6 +82,7 @@ export type MessageRow = {
   body: string;
   createdAt: string;
   postId: string | null;
+  imagePath: string | null;
   likedBy: string[];
 };
 
